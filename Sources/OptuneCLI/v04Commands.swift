@@ -158,6 +158,12 @@ struct HostSwitch: AsyncParsableCommand {
     @Flag(help: "Force switch even if the target host has no active connection.")
     var force: Bool = false
 
+    func validate() throws {
+        guard (0...2).contains(slot) else {
+            throw ValidationError("Host slot must be 0, 1, or 2 (got \(slot)).")
+        }
+    }
+
     func run() async throws {
         let device = try CLISupport.resolveDevice(pid: pid)
         let transport = try CLISupport.openTransport(for: device)
@@ -312,6 +318,12 @@ struct SpeedCommand: AsyncParsableCommand {
     @Argument(help: "New speed multiplier (0.4 – 2.0). Omit to read current.")
     var multiplier: Double?
 
+    func validate() throws {
+        if let multiplier, !multiplier.isFinite {
+            throw ValidationError("Speed multiplier must be a finite number (got \(multiplier)).")
+        }
+    }
+
     func run() async throws {
         let device = try CLISupport.resolveDevice(pid: pid)
         let transport = try CLISupport.openTransport(for: device)
@@ -384,6 +396,15 @@ struct MonitorCommand: AsyncParsableCommand {
 
     @Option(help: "Stop after N samples. 0 means run forever.")
     var samples: Int = 0
+
+    func validate() throws {
+        guard interval.isFinite, interval > 0, interval <= 3600 else {
+            throw ValidationError("--interval must be between 0 and 3600 seconds (got \(interval)).")
+        }
+        guard samples >= 0 else {
+            throw ValidationError("--samples must be 0 (forever) or positive (got \(samples)).")
+        }
+    }
 
     func run() async throws {
         let device = try CLISupport.resolveDevice(pid: pid)
@@ -628,6 +649,12 @@ struct ReportRateCommand: AsyncParsableCommand {
 
     @Flag(name: .shortAndLong, help: "Output JSON instead of human-readable.")
     var json: Bool = false
+
+    func validate() throws {
+        if let hertz, hertz <= 0 {
+            throw ValidationError("Polling rate must be positive (got \(hertz) Hz).")
+        }
+    }
 
     func run() async throws {
         let device = try CLISupport.resolveDevice(pid: pid)

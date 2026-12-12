@@ -243,6 +243,12 @@ struct SmartShiftCommand: AsyncParsableCommand {
     @Flag(name: .shortAndLong, help: "Output JSON instead of human-readable.")
     var json: Bool = false
 
+    func validate() throws {
+        if let threshold, threshold < 1 || threshold > 50 {
+            throw ValidationError("--threshold must be 1...50 (got \(threshold)).")
+        }
+    }
+
     func run() async throws {
         let device = try CLISupport.resolveDevice(pid: pid)
         let transport = try CLISupport.openTransport(for: device)
