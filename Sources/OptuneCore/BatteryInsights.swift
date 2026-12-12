@@ -140,9 +140,19 @@ public struct BatteryInsights: Equatable, Sendable {
     }
 
     /// Human-readable estimate, e.g. "~3 days", "~14 hr", "~40 min".
+    /// Thresholds apply to the rounded value, so 47.6 hr reads "~2 days"
+    /// (not "~48 hr") and 59.7 min reads "~1 hr" (not "~60 min").
+    /// Non-finite or non-positive input reads "~0 min" instead of trapping
+    /// on the `Int` conversion.
     public static func formatRemaining(hours: Double) -> String {
-        if hours >= 48 { return "~\(Int((hours / 24).rounded())) days" }
-        if hours >= 1 { return "~\(Int(hours.rounded())) hr" }
+        guard hours.isFinite, hours > 0 else { return "~0 min" }
+        if hours >= 47.5 {
+            let days = Int(min(999, (hours / 24).rounded()))
+            return "~\(days) days"
+        }
+        if hours >= 59.5 / 60 {
+            return "~\(max(1, Int(hours.rounded()))) hr"
+        }
         return "~\(max(1, Int((hours * 60).rounded()))) min"
     }
 }

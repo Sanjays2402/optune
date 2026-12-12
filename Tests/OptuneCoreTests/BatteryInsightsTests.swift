@@ -104,3 +104,19 @@ final class BatteryHistoryPolicyTests: XCTestCase {
         XCTAssertEqual(h.map(\.percent), [70])
     }
 }
+
+final class BatteryFormatRemainingTests: XCTestCase {
+    func test_roundingBoundaries() {
+        XCTAssertEqual(BatteryInsights.formatRemaining(hours: 47.6), "~2 days")
+        XCTAssertEqual(BatteryInsights.formatRemaining(hours: 47.4), "~47 hr")
+        XCTAssertEqual(BatteryInsights.formatRemaining(hours: 0.995), "~1 hr")
+        XCTAssertEqual(BatteryInsights.formatRemaining(hours: 0.98), "~59 min")
+    }
+
+    func test_nonFiniteAndNonPositive() {
+        XCTAssertEqual(BatteryInsights.formatRemaining(hours: .nan), "~0 min")
+        XCTAssertEqual(BatteryInsights.formatRemaining(hours: .infinity), "~0 min")
+        XCTAssertEqual(BatteryInsights.formatRemaining(hours: 0), "~0 min")
+        XCTAssertEqual(BatteryInsights.formatRemaining(hours: -3), "~0 min")
+    }
+}
