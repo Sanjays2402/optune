@@ -40,3 +40,20 @@ final class DPIStagesPreviousTests: XCTestCase {
         }
     }
 }
+
+final class DPIStagesStepTests: XCTestCase {
+    func test_subFiftyFirmwareStepIsHonoured() {
+        XCTAssertEqual(DPIStages.normalize([812, 837], min: 200, max: 8000, step: 25), [800, 825])
+        XCTAssertEqual(DPIStages.normalize([813], min: 200, max: 8000, step: 10), [810])
+    }
+
+    func test_missingOrInvalidStepFallsBackToFifty() {
+        XCTAssertEqual(DPIStages.normalize([812], min: 200, max: 8000, step: nil), [800])
+        XCTAssertEqual(DPIStages.normalize([812], min: 200, max: 8000, step: 0), [800])
+        XCTAssertEqual(DPIStages.normalize([812], min: 200, max: 8000, step: -25), [800])
+    }
+
+    func test_invertedRangeIsTreatedAsSwapped() {
+        XCTAssertEqual(DPIStages.normalize([800, 99_999], min: 8000, max: 200, step: 50), [800, 8000])
+    }
+}

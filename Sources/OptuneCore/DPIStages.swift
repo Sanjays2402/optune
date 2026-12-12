@@ -11,11 +11,16 @@ public enum DPIStages {
     }
 
     /// Snap to the firmware step, clamp to range, drop duplicates, sort, and cap the count.
+    /// A reported step below 50 (some sensors step by 10 or 25) is honoured;
+    /// only a missing or non-positive step falls back to 50. An inverted
+    /// range is treated as swapped rather than clamping everything to `hi`.
     public static func normalize(_ stages: [Int], min lo: Int, max hi: Int, step: Int?) -> [Int] {
-        let s = Swift.max(step ?? 50, 50)
+        let lower = Swift.min(lo, hi)
+        let upper = Swift.max(lo, hi)
+        let s = step.flatMap { $0 > 0 ? $0 : nil } ?? 50
         let snapped = stages.map { value -> Int in
-            let clamped = Swift.min(Swift.max(value, lo), hi)
-            return Swift.min(Swift.max(((clamped + s / 2) / s) * s, lo), hi)
+            let clamped = Swift.min(Swift.max(value, lower), upper)
+            return Swift.min(Swift.max(((clamped + s / 2) / s) * s, lower), upper)
         }
         return Array(Set(snapped)).sorted().prefix(maxStages).map { $0 }
     }
