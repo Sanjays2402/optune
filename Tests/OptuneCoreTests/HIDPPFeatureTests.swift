@@ -189,3 +189,25 @@ final class AdjustableDPIParseTests: XCTestCase {
         XCTAssertTrue(range.presets.isEmpty)
     }
 }
+
+final class HIDPPErrorFrameTests: XCTestCase {
+    func test_errorCodeReadsByteSixNotFailedFunction() {
+        // [reportID][devIdx][0xFF][fn|swID][failedFeature][failedFn][errorCode]
+        let response = HIDPPResponse(
+            reportID: 0x11, deviceIndex: 0xFF, featureIndex: 0xFF,
+            function: 0x0, swID: 0x1,
+            params: [0x06, 0x02, 0x08],
+            raw: [0x11, 0xFF, 0xFF, 0x01, 0x06, 0x02, 0x08]
+        )
+        XCTAssertTrue(response.isError)
+        XCTAssertEqual(response.errorCode, 0x08)
+    }
+
+    func test_errorCodeNilOnShortFrame() {
+        let response = HIDPPResponse(
+            reportID: 0x11, deviceIndex: 0xFF, featureIndex: 0xFF,
+            function: 0x0, swID: 0x1, params: [], raw: [0x11, 0xFF, 0xFF]
+        )
+        XCTAssertNil(response.errorCode)
+    }
+}

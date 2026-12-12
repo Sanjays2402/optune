@@ -22,10 +22,13 @@ public struct HIDPPResponse: Sendable, Equatable {
     public var isError: Bool { featureIndex == 0xFF }
 
     /// Best-effort error code when `isError` is true.
-    /// HID++ 2.0 error frame: `[reportID][devIdx][0xFF][failedFeatureIdx<<4|swID][failedFn][errorCode]`
+    /// HID++ 2.0 error frame:
+    /// `[reportID][devIdx][0xFF][fn|swID][failedFeatureIdx][failedFn][errorCode]`
+    /// so the code is byte 6. This used to read byte 5, the failed function
+    /// number, and report it as the error code.
     public var errorCode: UInt8? {
-        guard isError, raw.count >= 6 else { return nil }
-        return raw[5]
+        guard isError, raw.count >= 7 else { return nil }
+        return raw[6]
     }
 }
 
