@@ -73,3 +73,34 @@ final class GestureRecognizerTests: XCTestCase {
         XCTAssertNil(g.end())
     }
 }
+
+final class BatteryHistoryPolicyTests: XCTestCase {
+    private let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+    private func sample(_ hours: Double, _ pct: Int) -> BatterySample {
+        BatterySample(timestamp: t0.addingTimeInterval(hours * 3600), percent: pct, charging: false)
+    }
+
+    func test_outOfOrderSampleIsInsertedSorted() {
+        var h = [sample(10, 90), sample(20, 80)]
+        h = BatteryHistoryPolicy.appending(sample(15, 85), to: h)
+        XCTAssertEqual(h.map(\.percent), [90, 85, 80])
+    }
+
+    func test_clockRollbackUnchangedReadingIsNotDropped() {
+        // Same percent as the last sample but from 10 hours earlier: the old
+        // negative-interval check treated this as a fresh duplicate.
+        let h = BatteryHistoryPolicy.appending(sample(0, 90), to: [sample(10, 90)])
+        XCTAssertEqual(h.count, 2)
+        XCTAssertEqual(h.first?.timestamp, t0)
+    }
+
+    func test_percentIsClamped() {
+        let h = BatteryHistoryPolicy.appending(sample(0, 140), to: [])
+        XCTAssertEqual(h.first?.percent, 100)
+    }
+
+    func test_sameInstantReadingReplaces() {
+        let h = BatteryHistoryPolicy.appending(sample(5, 70), to: [sample(5, 90)])
+        XCTAssertEqual(h.map(\.percent), [70])
+    }
+}

@@ -25,17 +25,44 @@ public enum BatteryHistoryPolicy {
     /// Append `sample` to `history`, collapsing unchanged readings and
     /// pruning by age and count. Returns the new history (newest last).
     public static func appending(_ sample: BatterySample, to history: [BatterySample]) -> [BatterySample] {
-        var out = history
-        if let last = out.last,
-           last.percent == sample.percent,
-           last.charging == sample.charging,
-           sample.timestamp.timeIntervalSince(last.timestamp) < minInterval {
-            return out
+        // Firmware occasionally reports over 100; never persist that.
+        let sample = BatterySample(
+            timestamp: sample.timestamp,
+            percent: min(100, max(0, sample.percent)),
+            charging: sample.charging
+        )
+        // Keep the history sorted even when a sample arrives out of order
+        // (clock rollback, restored backup). The old code appended blindly,
+        // breaking the newest-last invariant, and its duplicate check used a
+        // negative interval, dropping unchanged readings from before the
+        // last sample no matter how old they were.
+        var out = history.sorted { $0.timestamp < $1.timestamp }
+        let insertAt = out.firstIndex { $0.timestamp > sample.timestamp } ?? out.count
+        if insertAt < out.count {
+            let next = out[insertAt]
+            if next.percent == sample.percent,
+               next.charging == sample.charging,
+               next.timestamp.timeIntervalSince(sample.timestamp) < minInterval {
+                return out
+            }
         }
-        out.append(sample)
-        let cutoff = sample.timestamp.addingTimeInterval(-maxAge)
-        if let firstKept = out.firstIndex(where: { $0.timestamp >= cutoff }), firstKept > 0 {
-            out.removeFirst(firstKept)
+        if insertAt > 0 {
+            let previous = out[insertAt - 1]
+            let interval = sample.timestamp.timeIntervalSince(previous.timestamp)
+            if previous.percent == sample.percent,
+               previous.charging == sample.charging,
+               interval < minInterval {
+                return out
+            }
+            // Same instant, new reading: replace rather than keep both.
+            if interval == 0 { out.remove(at: insertAt - 1) }
+        }
+        out.insert(sample, at: out.firstIndex { $0.timestamp > sample.timestamp } ?? out.count)
+        // Prune relative to the newest sample we hold, not the incoming one,
+        // so an old out-of-order sample cannot resurrect pruned history.
+        if let newest = out.last {
+            let cutoff = newest.timestamp.addingTimeInterval(-maxAge)
+            out.removeAll { $0.timestamp < cutoff }
         }
         if out.count > maxSamples { out.removeFirst(out.count - maxSamples) }
         return out
