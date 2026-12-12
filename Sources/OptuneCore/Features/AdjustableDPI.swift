@@ -123,39 +123,59 @@ public enum AdjustableDPIFeature {
     /// - **Stepped range:** one entry has the high bit set on `hi` (0xE0 marker) — the byte
     ///   before is the min, the byte after is the max. Layout: `[min_hi, min_lo, 0xE0|step_hi, step_lo, max_hi, max_lo]`.
     static func parseRange(params: [UInt8]) -> DPIRange {
-        // Drop the leading sensor index byte if present (firmware echoes it back).
-        let body = Array(params.drop(while: { $0 == 0 }))
-        var presets: [Int] = []
+        // Firmware may or may not echo the sensor index as a leading byte,
+        // and a minimum DPI under 256 starts with a 0x00 high byte, so
+        // stripping leading zeros (the old approach) misaligns every pair
+        // for the common 200 DPI minimum. Try both offsets and keep the
+        // interpretation that parses as a plausible range.
+        var best: (score: Int, range: DPIRange)?
+        for offset in [0, 1] where params.count > offset {
+            guard let candidate = parseCandidate(bytes: Array(params.dropFirst(offset))) else { continue }
+            if best == nil || candidate.score > best!.score { best = candidate }
+        }
+        return best?.range ?? DPIRange(min: 200, max: 8000, step: nil, presets: [])
+    }
+
+    /// Parse one offset interpretation. Returns nil when the bytes cannot be
+    /// a DPI list: values out of the plausible 50...32000 band, a list that
+    /// is not strictly increasing, or a step marker without a min and max.
+    private static func parseCandidate(bytes: [UInt8]) -> (score: Int, range: DPIRange)? {
+        var values: [Int] = []          // negative entry = stepped-range marker, magnitude is the step
+        var terminated = false
         var i = 0
-        var stepMarkerIndex: Int?
-        while i + 1 < body.count {
-            let hi = body[i]
-            let lo = body[i + 1]
-            if hi == 0 && lo == 0 { break }
+        while i + 1 < bytes.count {
+            let hi = bytes[i]
+            let lo = bytes[i + 1]
+            if hi == 0 && lo == 0 { terminated = true; break }
             if (hi & 0xE0) == 0xE0 {
-                // Stepped marker. The 13 LSB encode the step value.
-                stepMarkerIndex = presets.count
-                let stepValue = ((Int(hi) & 0x1F) << 8) | Int(lo)
-                presets.append(-stepValue)   // sentinel: negative = step
+                values.append(-(((Int(hi) & 0x1F) << 8) | Int(lo)))
             } else {
-                presets.append((Int(hi) << 8) | Int(lo))
+                values.append((Int(hi) << 8) | Int(lo))
             }
             i += 2
         }
+        guard !values.isEmpty else { return nil }
+        // A clean terminator right after the values, and no dangling odd
+        // byte, both say this offset is the real alignment.
+        var score = terminated ? 20 : 0
+        if !terminated && bytes.count % 2 == 1 { score -= 10 }
 
-        if let markerAt = stepMarkerIndex,
-           markerAt > 0,
-           markerAt + 1 < presets.count
-        {
-            let minVal = presets[markerAt - 1]
-            let stepVal = -presets[markerAt]
-            let maxVal = presets[markerAt + 1]
-            return DPIRange(min: minVal, max: maxVal, step: stepVal, presets: [])
+        if let markerAt = values.firstIndex(where: { $0 < 0 }) {
+            guard markerAt == 1, values.count >= 3 else { return nil }
+            let minVal = values[0]
+            let stepVal = -values[1]
+            let maxVal = values[2]
+            guard (50...32_000).contains(minVal), (50...32_000).contains(maxVal),
+                  minVal < maxVal, stepVal >= 1, stepVal <= 1000 else { return nil }
+            score += 100
+            if values.count > 3 { score -= 15 * (values.count - 3) }
+            return (score, DPIRange(min: minVal, max: maxVal, step: stepVal, presets: []))
         }
 
-        let positives = presets.filter { $0 > 0 }.sorted()
-        let lo = positives.first ?? 200
-        let hi = positives.last ?? 8000
-        return DPIRange(min: lo, max: hi, step: nil, presets: positives)
+        guard values.allSatisfy({ (50...32_000).contains($0) }),
+              zip(values, values.dropFirst()).allSatisfy({ $0 < $1 }) else { return nil }
+        score += 50 + values.count
+        if values.allSatisfy({ $0 % 50 == 0 }) { score += 10 }
+        return (score, DPIRange(min: values.first!, max: values.last!, step: nil, presets: values))
     }
 }

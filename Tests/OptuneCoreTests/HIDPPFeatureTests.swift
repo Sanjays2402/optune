@@ -148,3 +148,44 @@ final class HIDPPFeatureTests: XCTestCase {
         )
     }
 }
+
+final class AdjustableDPIParseTests: XCTestCase {
+    // Stepped range 200...8000 step 50, with the sensor index echoed first.
+    // The 200 minimum has a 0x00 high byte, which the old leading-zero
+    // stripping misaligned into garbage pairs.
+    func test_steppedRange_withSensorEcho() {
+        let range = AdjustableDPIFeature.parseRange(
+            params: [0x00, 0x00, 0xC8, 0xE0, 0x32, 0x1F, 0x40, 0x00, 0x00])
+        XCTAssertEqual(range.min, 200)
+        XCTAssertEqual(range.max, 8000)
+        XCTAssertEqual(range.step, 50)
+        XCTAssertTrue(range.presets.isEmpty)
+    }
+
+    func test_steppedRange_withoutSensorEcho() {
+        let range = AdjustableDPIFeature.parseRange(
+            params: [0x00, 0xC8, 0xE0, 0x32, 0x1F, 0x40, 0x00, 0x00])
+        XCTAssertEqual(range.min, 200)
+        XCTAssertEqual(range.max, 8000)
+        XCTAssertEqual(range.step, 50)
+    }
+
+    func test_explicitList_withAndWithoutSensorEcho() {
+        let echoed = AdjustableDPIFeature.parseRange(
+            params: [0x00, 0x03, 0x20, 0x06, 0x40, 0x0C, 0x80, 0x00, 0x00])
+        XCTAssertEqual(echoed.presets, [800, 1600, 3200])
+        let bare = AdjustableDPIFeature.parseRange(
+            params: [0x03, 0x20, 0x06, 0x40, 0x0C, 0x80, 0x00, 0x00])
+        XCTAssertEqual(bare.presets, [800, 1600, 3200])
+        XCTAssertEqual(bare.min, 800)
+        XCTAssertEqual(bare.max, 3200)
+        XCTAssertNil(bare.step)
+    }
+
+    func test_garbageFallsBackToDefaultRange() {
+        let range = AdjustableDPIFeature.parseRange(params: [0x00, 0x00])
+        XCTAssertEqual(range.min, 200)
+        XCTAssertEqual(range.max, 8000)
+        XCTAssertTrue(range.presets.isEmpty)
+    }
+}
