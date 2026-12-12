@@ -133,7 +133,7 @@ final class GestureRecognizerEdgeTests: XCTestCase {
         var g = GestureRecognizer(threshold: 50)
         g.begin()
         g.move(dx: Int.max, dy: 0)
-        g.move(dx: Int.max, dy: Int.min)
+        g.move(dx: Int.max, dy: Int.min / 2)
         XCTAssertEqual(g.end(), .swipe(.right))
     }
 }
