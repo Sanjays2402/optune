@@ -84,13 +84,24 @@ private struct DeviceRegistryFile: Decodable {
         let defaultSmartShiftThreshold: UInt8
 
         func toDescriptor() -> DeviceDescriptor? {
-            let parsed = pids.compactMap { (s: String) -> Int? in
-                let trimmed = s.lowercased().hasPrefix("0x")
-                    ? String(s.dropFirst(2))
-                    : s
-                return Int(trimmed, radix: 16)
+            // Reject the whole entry on any malformed field. Silently
+            // dropping one bad PID, or accepting inverted DPI bounds from a
+            // community devices.json edit, produces a descriptor that
+            // matches the wrong device or clamps every DPI to one value.
+            var parsed: [Int] = []
+            for pid in pids {
+                let trimmed = pid.lowercased().hasPrefix("0x")
+                    ? String(pid.dropFirst(2))
+                    : pid
+                guard !trimmed.isEmpty,
+                      trimmed.allSatisfy({ $0.isHexDigit }),
+                      let value = Int(trimmed, radix: 16),
+                      (1...0xFFFF).contains(value) else { return nil }
+                parsed.append(value)
             }
-            guard !parsed.isEmpty else { return nil }
+            guard !parsed.isEmpty,
+                  dpiMin > 0, dpiMax > dpiMin, dpiMax <= 32_000,
+                  (1...50).contains(defaultSmartShiftThreshold) else { return nil }
             return DeviceDescriptor(
                 modelName: modelName,
                 codename: codename,
@@ -226,9 +237,9 @@ public enum DeviceRegistry {
 
     /// Clamp a DPI value to the device's hardware range.
     public static func clampDPI(_ value: Int, for descriptor: DeviceDescriptor?) -> Int {
-        let lo = descriptor?.dpiMin ?? 200
-        let hi = descriptor?.dpiMax ?? 8000
-        return max(lo, min(hi, value))
+        let a = descriptor?.dpiMin ?? 200
+        let b = descriptor?.dpiMax ?? 8000
+        return max(min(a, b), min(max(a, b), value))
     }
 }
 

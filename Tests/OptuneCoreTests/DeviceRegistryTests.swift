@@ -54,3 +54,20 @@ final class DeviceRegistryTests: XCTestCase {
         }
     }
 }
+
+final class DeviceRegistryClampTests: XCTestCase {
+    func test_clampDPI() {
+        let desc = DeviceDescriptor(modelName: "Test", codename: "test", pids: [0xB034],
+                                    dpiMin: 200, dpiMax: 8000)
+        XCTAssertEqual(DeviceRegistry.clampDPI(100, for: desc), 200)
+        XCTAssertEqual(DeviceRegistry.clampDPI(1600, for: desc), 1600)
+        XCTAssertEqual(DeviceRegistry.clampDPI(99_999, for: desc), 8000)
+        XCTAssertEqual(DeviceRegistry.clampDPI(1600, for: nil), 1600)
+    }
+
+    func test_clampDPI_invertedBoundsDoNotPinToOneValue() {
+        let desc = DeviceDescriptor(modelName: "Test", codename: "test", pids: [0xB034],
+                                    dpiMin: 8000, dpiMax: 200)
+        XCTAssertEqual(DeviceRegistry.clampDPI(1600, for: desc), 1600)
+    }
+}
