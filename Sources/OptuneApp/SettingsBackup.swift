@@ -61,8 +61,18 @@ final class SettingsBackup: ObservableObject {
 
     // MARK: - Writing
 
+    /// Re-read the toggle and folder from the store. Importing settings
+    /// replaces `store.app` wholesale, and this object's copies were only
+    /// set at init, so backups kept going to the pre-import folder (or kept
+    /// running after an import that turned them off).
+    private func syncFromStore() {
+        enabled = store.app.backupEnabled
+        folderPath = store.app.backupFolderPath
+    }
+
     /// Called after every settings save; coalesces bursts and skips unchanged content.
     func scheduleWrite() {
+        syncFromStore()
         guard enabled, folderPath != nil else { return }
         pending?.cancel()
         pending = Task { [weak self] in
@@ -73,6 +83,7 @@ final class SettingsBackup: ObservableObject {
     }
 
     func writeNow() {
+        syncFromStore()
         guard let folderPath else { return }
         var devices = store.devices
         for i in devices.indices { devices[i].batteryHistory = [] }
