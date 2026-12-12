@@ -126,8 +126,23 @@ final class SettingsStore {
         try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
         storeURL = dir.appendingPathComponent("settings.json")
 
+        // `save()` writes dates as ISO-8601 strings, so the loader must use a
+        // matching strategy. The default decoder expects a numeric timestamp
+        // and fails on the first battery sample, which silently reset every
+        // setting on the next launch. Accept the legacy numeric form too, in
+        // case a settings file predates the ISO-8601 encoder.
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .custom { decoder in
+            let container = try decoder.singleValueContainer()
+            if let string = try? container.decode(String.self),
+               let date = ISO8601DateFormatter().date(from: string) {
+                return date
+            }
+            let seconds = try container.decode(Double.self)
+            return Date(timeIntervalSinceReferenceDate: seconds)
+        }
         if let data = try? Data(contentsOf: storeURL),
-           let payload = try? JSONDecoder().decode(StorePayload.self, from: data) {
+           let payload = try? decoder.decode(StorePayload.self, from: data) {
             self.app = payload.app
             self.devices = payload.devices
         } else {
