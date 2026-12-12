@@ -30,10 +30,14 @@ public enum RootFeature {
             function: 0x0,
             params: [hi, lo]
         )
-        // Response params: [featureIndex][featureType][featureVersion?]
-        let idx = resp.params.first ?? 0
-        let type = resp.params.count > 1 ? resp.params[1] : 0
-        let version = resp.params.count > 2 ? resp.params[2] : 0
+        return parse(params: resp.params)
+    }
+
+    /// Decode a GetFeature payload: `[featureIndex][featureType][featureVersion?]`.
+    static func parse(params: [UInt8]) -> FeatureLookup {
+        let idx = params.first ?? 0
+        let type = params.count > 1 ? params[1] : 0
+        let version = params.count > 2 ? params[2] : 0
         return FeatureLookup(featureIndex: idx, featureType: type, featureVersion: version)
     }
 }

@@ -55,11 +55,16 @@ public enum UnifiedBatteryFeature {
             featureIndex: featureIndex,
             function: 0x1
         )
-        guard resp.params.count >= 3 else { throw HIDPPError.invalidResponse }
-        let percent = resp.params[0]
-        let stateRaw = resp.params[2]
-        let state = ChargingState(rawValue: stateRaw) ?? .unknown
-        let flags = resp.params.count > 3 ? resp.params[3] : 0
+        return try parse(params: resp.params)
+    }
+
+    /// Decode a GetStatus payload: `[percent][level][chargingState][flags]`.
+    /// Percent is clamped to 100; some firmwares report over during charge.
+    static func parse(params: [UInt8]) throws -> Status {
+        guard params.count >= 3 else { throw HIDPPError.invalidResponse }
+        let percent = min(100, params[0])
+        let state = ChargingState(rawValue: params[2]) ?? .unknown
+        let flags = params.count > 3 ? params[3] : 0
         // Bit 7 of batteryFlags is "external power present" on most firmwares.
         let externalPower = (flags & 0x80) != 0 || state == .charging
             || state == .chargingNearlyFull || state == .chargingComplete
