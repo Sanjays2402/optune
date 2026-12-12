@@ -39,6 +39,46 @@ struct DeviceSettings: Codable, Equatable {
         self.serialNumber = serialNumber
         self.batteryHistory = []
     }
+
+    enum CodingKeys: String, CodingKey {
+        case productID, serialNumber, preferredDPI, smartShiftEnabled, smartShiftThreshold
+        case pointerSpeedMultiplier, wheelInverted, remapBindings, gestureBindings
+        case wheelRatchet, thumbWheelDiverted, thumbWheelInverted, nickname
+        case batteryHistory, lowBatteryThreshold, dpiStages
+    }
+}
+
+extension DeviceSettings {
+    /// Tolerant decoding, mirroring `OptuneAppSettings`: a settings file from
+    /// an older build (or a hand-edited import) that is missing a field, or
+    /// has one field of the wrong type, should lose that field only. The
+    /// synthesized decoder required `batteryHistory`, so any file without it
+    /// failed the whole store load and reset every setting. Out-of-range
+    /// numbers are clamped or dropped rather than trusted.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        productID = try c.decode(Int.self, forKey: .productID)
+        serialNumber = try? c.decodeIfPresent(String.self, forKey: .serialNumber)
+        let dpi = try? c.decodeIfPresent(Int.self, forKey: .preferredDPI)
+        preferredDPI = (dpi ?? nil).flatMap { $0 > 0 ? $0 : nil }
+        smartShiftEnabled = try? c.decodeIfPresent(Bool.self, forKey: .smartShiftEnabled)
+        let threshold = try? c.decodeIfPresent(UInt8.self, forKey: .smartShiftThreshold)
+        smartShiftThreshold = (threshold ?? nil).map { min(50, max(1, $0)) }
+        let speed = try? c.decodeIfPresent(Double.self, forKey: .pointerSpeedMultiplier)
+        pointerSpeedMultiplier = (speed ?? nil).flatMap { $0.isFinite ? min(2.0, max(0.4, $0)) : nil }
+        wheelInverted = try? c.decodeIfPresent(Bool.self, forKey: .wheelInverted)
+        remapBindings = try? c.decodeIfPresent([RemapBinding].self, forKey: .remapBindings)
+        gestureBindings = try? c.decodeIfPresent([GestureBinding].self, forKey: .gestureBindings)
+        wheelRatchet = try? c.decodeIfPresent(Bool.self, forKey: .wheelRatchet)
+        thumbWheelDiverted = try? c.decodeIfPresent(Bool.self, forKey: .thumbWheelDiverted)
+        thumbWheelInverted = try? c.decodeIfPresent(Bool.self, forKey: .thumbWheelInverted)
+        nickname = try? c.decodeIfPresent(String.self, forKey: .nickname)
+        batteryHistory = (try? c.decodeIfPresent([BatterySample].self, forKey: .batteryHistory)) ?? []
+        let lowBattery = try? c.decodeIfPresent(Int.self, forKey: .lowBatteryThreshold)
+        lowBatteryThreshold = (lowBattery ?? nil).map { min(100, max(1, $0)) }
+        let stages = try? c.decodeIfPresent([Int].self, forKey: .dpiStages)
+        dpiStages = (stages ?? nil).map { $0.filter { $0 > 0 } }
+    }
 }
 
 /// Top-level app preferences (notifications, login item).
