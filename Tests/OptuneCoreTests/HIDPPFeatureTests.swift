@@ -211,3 +211,20 @@ final class HIDPPErrorFrameTests: XCTestCase {
         XCTAssertNil(response.errorCode)
     }
 }
+
+final class FriendlyNameSanitizeTests: XCTestCase {
+    func test_filtersBeforeCapping() {
+        let bytes = DeviceFriendlyNameFeature.sanitizedBytes(for: "🐭🐭🐭🐭🐭🐭🐭🐭 My Mouse Name Here")
+        XCTAssertEqual(String(bytes: bytes, encoding: .ascii), "My Mouse Name ")
+    }
+
+    func test_trimsAndDropsNonPrintable() {
+        let bytes = DeviceFriendlyNameFeature.sanitizedBytes(for: "  MX\tMaster  ")
+        XCTAssertEqual(String(bytes: bytes, encoding: .ascii), "MXMaster")
+    }
+
+    func test_emptyAfterFiltering() {
+        XCTAssertTrue(DeviceFriendlyNameFeature.sanitizedBytes(for: "🐭🐭").isEmpty)
+        XCTAssertTrue(DeviceFriendlyNameFeature.sanitizedBytes(for: "   ").isEmpty)
+    }
+}
