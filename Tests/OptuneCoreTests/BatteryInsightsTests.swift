@@ -120,3 +120,20 @@ final class BatteryFormatRemainingTests: XCTestCase {
         XCTAssertEqual(BatteryInsights.formatRemaining(hours: -3), "~0 min")
     }
 }
+
+final class GestureRecognizerEdgeTests: XCTestCase {
+    func test_nonPositiveThresholdStillAllowsTap() {
+        var g = GestureRecognizer(threshold: 0)
+        g.begin()
+        XCTAssertEqual(g.end(), .tap)
+        XCTAssertEqual(g.threshold, 1)
+    }
+
+    func test_extremeDeltasSaturateInsteadOfTrapping() {
+        var g = GestureRecognizer(threshold: 50)
+        g.begin()
+        g.move(dx: Int.max, dy: 0)
+        g.move(dx: Int.max, dy: Int.min)
+        XCTAssertEqual(g.end(), .swipe(.right))
+    }
+}

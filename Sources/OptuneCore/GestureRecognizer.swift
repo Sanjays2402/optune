@@ -22,7 +22,9 @@ public struct GestureRecognizer: Sendable {
     public private(set) var isTracking = false
 
     public init(threshold: Int = 50) {
-        self.threshold = threshold
+        // A non-positive threshold would turn every tap, even a motionless
+        // one, into a swipe (in the left direction, since dx is not > 0).
+        self.threshold = max(1, threshold)
     }
 
     public mutating func begin() {
@@ -33,16 +35,26 @@ public struct GestureRecognizer: Sendable {
 
     public mutating func move(dx: Int, dy: Int) {
         guard isTracking else { return }
-        self.dx += dx
-        self.dy += dy
+        // Saturate instead of trapping if a misbehaving device streams
+        // extreme deltas for a long hold.
+        self.dx = Self.saturatingAdd(self.dx, dx)
+        self.dy = Self.saturatingAdd(self.dy, dy)
+    }
+
+    private static func saturatingAdd(_ a: Int, _ b: Int) -> Int {
+        let (sum, overflow) = a.addingReportingOverflow(b)
+        if overflow { return b > 0 ? Int.max : Int.min }
+        return sum
     }
 
     /// Finish the gesture. Returns nil when no gesture was in progress.
     public mutating func end() -> Result? {
         guard isTracking else { return nil }
         isTracking = false
-        let ax = abs(dx), ay = abs(dy)
-        guard max(ax, ay) >= threshold else { return .tap }
+        // magnitude, not abs: abs(Int.min) traps, and saturatingAdd can
+        // legitimately produce Int.min.
+        let ax = dx.magnitude, ay = dy.magnitude
+        guard max(ax, ay) >= UInt(threshold) else { return .tap }
         if ax >= ay { return .swipe(dx > 0 ? .right : .left) }
         return .swipe(dy > 0 ? .down : .up)   // HID++ Y grows downward, like screen space
     }
