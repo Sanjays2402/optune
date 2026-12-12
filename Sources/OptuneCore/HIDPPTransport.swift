@@ -360,9 +360,21 @@ public final class HIDPPTransport: @unchecked Sendable {
         guard let raw = IOHIDManagerCopyDevices(manager) as? Set<IOHIDDevice>, !raw.isEmpty else {
             return nil
         }
+        // One physical device exposes several HID interfaces under the same
+        // PID (mouse, keyboard, vendor HID++). Matching on PID alone could
+        // open the keyboard interface, which never answers HID++ reports.
+        // Narrow to the interface the enumerator actually saw.
+        var candidates = raw
+        if wanted.usagePage != 0 {
+            let sameInterface = raw.filter { device in
+                (IOHIDDeviceGetProperty(device, kIOHIDPrimaryUsagePageKey as CFString) as? Int)
+                    == wanted.usagePage
+            }
+            if !sameInterface.isEmpty { candidates = Set(sameInterface) }
+        }
         // Prefer device whose location/serial matches if both available; else return first.
         if let serial = wanted.serialNumber {
-            for d in raw {
+            for d in candidates {
                 let s = IOHIDDeviceGetProperty(d, kIOHIDSerialNumberKey as CFString) as? String
                 if s == serial { return d }
             }
@@ -372,6 +384,6 @@ public final class HIDPPTransport: @unchecked Sendable {
         func location(_ device: IOHIDDevice) -> Int {
             (IOHIDDeviceGetProperty(device, kIOHIDLocationIDKey as CFString) as? Int) ?? Int.max
         }
-        return raw.min { location($0) < location($1) }
+        return candidates.min { location($0) < location($1) }
     }
 }
