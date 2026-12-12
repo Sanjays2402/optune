@@ -24,8 +24,18 @@ public enum OptuneLog {
 
     /// Append one line. Returns immediately; writes happen on a background queue.
     public static func write(_ level: Level, _ category: String, _ message: String) {
-        let line = "\(Date.now.formatted(.iso8601)) \(level.rawValue) [\(category)] \(redact(message))\n"
+        // Redact the category too, and keep every entry on one physical
+        // line: a newline in a device name or error string could otherwise
+        // forge extra log lines.
+        let safeCategory = singleLine(redact(category))
+        let safeMessage = singleLine(redact(message))
+        let line = "\(Date.now.formatted(.iso8601)) \(level.rawValue) [\(safeCategory)] \(safeMessage)\n"
         queue.async { append(line) }
+    }
+
+    private static func singleLine(_ text: String) -> String {
+        text.replacingOccurrences(of: "\r", with: "\\r")
+            .replacingOccurrences(of: "\n", with: "\\n")
     }
 
     /// Mark a value (serial number, nickname…) so it is replaced with "[redacted]" in every line.
@@ -40,7 +50,7 @@ public enum OptuneLog {
         lock.lock()
         let values = sensitive
         lock.unlock()
-        var out = text.replacingOccurrences(of: NSHomeDirectory(), with: "~")
+        var out = replacingHomeDirectory(in: text)
         // Longest first so a value that contains another is replaced completely.
         for value in values.sorted(by: { $0.count > $1.count }) {
             out = out.replacingOccurrences(of: value, with: "[redacted]")
@@ -48,10 +58,34 @@ public enum OptuneLog {
         return out
     }
 
+    /// Replace the home folder with "~" only at a path boundary, so a
+    /// sibling account like /Users/sanjay2 is not mangled into ~2 (which
+    /// also leaked that the sibling path existed).
+    private static func replacingHomeDirectory(in text: String) -> String {
+        let home = NSHomeDirectory()
+        guard home.count > 1 else { return text }
+        var out = text
+        var searchFrom = out.startIndex
+        while let range = out.range(of: home, range: searchFrom..<out.endIndex) {
+            let after = range.upperBound
+            let atBoundary = after == out.endIndex
+                || !(out[after].isLetter || out[after].isNumber
+                     || out[after] == "_" || out[after] == "-" || out[after] == ".")
+            if atBoundary {
+                out.replaceSubrange(range, with: "~")
+                searchFrom = out.index(range.lowerBound, offsetBy: 1)
+            } else {
+                searchFrom = after
+            }
+        }
+        return out
+    }
+
     /// The last `lines` lines of the active log (oldest first). Empty if there is no log yet.
     public static func tail(lines: Int = 200) -> String {
         queue.sync {
-            guard let data = try? Data(contentsOf: fileURL),
+            guard lines > 0,
+                  let data = try? Data(contentsOf: fileURL),
                   let text = String(data: data, encoding: .utf8) else { return "" }
             let all = text.split(separator: "\n", omittingEmptySubsequences: true)
             return all.suffix(lines).joined(separator: "\n")

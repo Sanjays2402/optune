@@ -54,3 +54,44 @@ final class OptuneLogTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: OptuneLog.fileURL.path))
     }
 }
+
+final class OptuneLogRedactionEdgeTests: XCTestCase {
+    private var dir: URL!
+
+    override func setUp() {
+        super.setUp()
+        dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        OptuneLog.useDirectory(dir)
+    }
+
+    override func tearDown() {
+        OptuneLog.flush()
+        OptuneLog.useDirectory(nil)
+        try? FileManager.default.removeItem(at: dir)
+        super.tearDown()
+    }
+
+    func test_siblingHomePathIsNotMangled() {
+        let sibling = NSHomeDirectory() + "2/secret.txt"
+        XCTAssertEqual(OptuneLog.redact(sibling), sibling)
+        XCTAssertEqual(OptuneLog.redact(NSHomeDirectory() + "/x"), "~/x")
+        XCTAssertEqual(OptuneLog.redact(NSHomeDirectory()), "~")
+    }
+
+    func test_categoryRedactedAndNewlinesEscaped() {
+        OptuneLog.protect("ZXQW-998877")
+        OptuneLog.write(.info, "dev ZXQW-998877", "first\nsecond")
+        OptuneLog.flush()
+        let tail = OptuneLog.tail(lines: 10)
+        XCTAssertFalse(tail.contains("ZXQW-998877"))
+        XCTAssertEqual(tail.split(separator: "\n").count, 1)
+        XCTAssertTrue(tail.contains("first\\nsecond"))
+    }
+
+    func test_tailWithNonPositiveLinesIsEmpty() {
+        OptuneLog.write(.info, "test", "hello")
+        OptuneLog.flush()
+        XCTAssertEqual(OptuneLog.tail(lines: 0), "")
+        XCTAssertEqual(OptuneLog.tail(lines: -5), "")
+    }
+}
