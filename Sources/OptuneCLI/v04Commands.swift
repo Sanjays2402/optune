@@ -496,14 +496,17 @@ struct ExportCommand: AsyncParsableCommand {
         }
 
         if let dpi = try? await AdjustableDPIFeature.snapshot(on: transport) {
-            snapshot["dpi"] = [
+            // Optional values boxed as Any make JSONSerialization throw when
+            // they are nil, so only include keys the device actually reported.
+            var dpiSnapshot: [String: Any] = [
                 "current": dpi.currentDPI,
-                "default": dpi.defaultDPI as Any,
                 "min": dpi.range.min,
                 "max": dpi.range.max,
-                "step": dpi.range.step as Any,
                 "presets": dpi.range.presets
-            ] as [String: Any]
+            ]
+            if let defaultDPI = dpi.defaultDPI { dpiSnapshot["default"] = defaultDPI }
+            if let step = dpi.range.step { dpiSnapshot["step"] = step }
+            snapshot["dpi"] = dpiSnapshot
         }
 
         if let ss = (try? await SmartShiftFeature.snapshot(on: transport)) ?? nil {
@@ -554,11 +557,14 @@ struct ExportCommand: AsyncParsableCommand {
         }
 
         if let onboard = (try? await OnboardProfilesFeature.snapshot(on: transport)) ?? nil {
-            snapshot["onboard"] = [
+            var onboardSnapshot: [String: Any] = [
                 "mode": onboard.mode.label,
-                "active": onboard.activeProfile,
-                "profiles": onboard.description?.profileCount as Any
-            ] as [String: Any]
+                "active": onboard.activeProfile
+            ]
+            if let description = onboard.description {
+                onboardSnapshot["profiles"] = description.profileCount
+            }
+            snapshot["onboard"] = onboardSnapshot
         }
 
         if let wheel = (try? await HiResWheelFeature.snapshot(on: transport)) ?? nil {
