@@ -132,8 +132,12 @@ public enum PointerSpeedFeature {
         featureIndex: UInt8,
         multiplier: Double
     ) async throws -> Double {
-        let clamped = max(0.4, min(2.0, multiplier))
-        let raw = UInt16(clamped * 256.0)
+        // A NaN multiplier would survive max/min and trap the UInt16
+        // conversion; treat non-finite input as 1.0x. Round to the nearest
+        // 1/256 step instead of truncating toward zero.
+        let finite = multiplier.isFinite ? multiplier : 1.0
+        let clamped = max(0.4, min(2.0, finite))
+        let raw = UInt16((clamped * 256.0).rounded())
         let hi = UInt8((raw >> 8) & 0xFF)
         let lo = UInt8(raw & 0xFF)
         let resp = try await transport.sendLong(

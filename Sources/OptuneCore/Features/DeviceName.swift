@@ -153,9 +153,12 @@ public enum DeviceFriendlyNameFeature {
     /// full of emoji does not spend its whole budget on characters that
     /// get dropped anyway.
     static func sanitizedBytes(for name: String) -> [UInt8] {
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        let printable = trimmed.utf8.filter { $0 >= 0x20 && $0 < 0x7F }
-        return Array(printable.prefix(maxLength))
+        let printable = name.utf8.filter { $0 >= 0x20 && $0 < 0x7F }
+        // Trim spaces left exposed by dropped characters at either end.
+        var bytes = Array(printable)
+        while bytes.first == 0x20 { bytes.removeFirst() }
+        while bytes.last == 0x20 { bytes.removeLast() }
+        return Array(bytes.prefix(maxLength))
     }
 
     @discardableResult
