@@ -22,6 +22,7 @@ struct Optune: AsyncParsableCommand {
 
 enum CLIError: Error, CustomStringConvertible {
     case noMatchingDevice
+    case pidNotFound(String)
     case openFailed(String)
     case featureMissing(String)
 
@@ -29,6 +30,8 @@ enum CLIError: Error, CustomStringConvertible {
         switch self {
         case .noMatchingDevice:
             return "no matching Logitech device found"
+        case .pidNotFound(let pid):
+            return "no Logitech device with PID \(pid) found"
         case .openFailed(let inner):
             return "could not open HID++ transport: \(inner)"
         case .featureMissing(let name):
@@ -42,8 +45,15 @@ enum CLISupport {
     static func resolveDevice(pid: String?) throws -> LogitechDevice {
         let raw = HIDEnumerator.logitechDevices()
         if let pid {
-            let normalized = pid.replacingOccurrences(of: "0x", with: "")
-            guard let value = Int(normalized, radix: 16) else {
+            // An explicit --pid must match that device or fail. Falling
+            // through to the default device meant `optune reset --pid 0x1234`
+            // factory-reset whatever mouse happened to be connected.
+            var normalized = pid.trimmingCharacters(in: .whitespaces).lowercased()
+            if normalized.hasPrefix("0x") { normalized.removeFirst(2) }
+            guard !normalized.isEmpty,
+                  normalized.allSatisfy({ $0.isHexDigit }),
+                  let value = Int(normalized, radix: 16),
+                  value <= 0xFFFF else {
                 throw ValidationError("Invalid --pid '\(pid)' (expected hex like 0xB034).")
             }
             if let match = raw.first(where: { $0.productID == value && $0.speaksHIDPP }) {
@@ -52,6 +62,7 @@ enum CLISupport {
             if let match = raw.first(where: { $0.productID == value }) {
                 return match
             }
+            throw CLIError.pidNotFound(pid)
         }
         if let match = raw.first(where: { $0.isMXMaster3S && $0.speaksHIDPP }) {
             return match
