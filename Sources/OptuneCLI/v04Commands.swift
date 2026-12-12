@@ -254,6 +254,12 @@ struct WheelCommand: AsyncParsableCommand {
     @Flag(name: .shortAndLong, help: "Output JSON.")
     var json: Bool = false
 
+    func validate() throws {
+        if ratchet && freespin {
+            throw ValidationError("Pass only one of --ratchet and --freespin.")
+        }
+    }
+
     func run() async throws {
         let device = try CLISupport.resolveDevice(pid: pid)
         let transport = try CLISupport.openTransport(for: device)
@@ -595,6 +601,12 @@ struct ThumbWheelCommand: AsyncParsableCommand {
 
     @Flag(name: .shortAndLong, help: "Output JSON.")
     var json: Bool = false
+
+    func validate() throws {
+        if divert && native {
+            throw ValidationError("Pass only one of --divert and --native.")
+        }
+    }
 
     func run() async throws {
         let device = try CLISupport.resolveDevice(pid: pid)

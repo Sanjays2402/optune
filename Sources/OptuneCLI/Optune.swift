@@ -244,6 +244,9 @@ struct SmartShiftCommand: AsyncParsableCommand {
     var json: Bool = false
 
     func validate() throws {
+        if enable && disable {
+            throw ValidationError("Pass only one of --enable and --disable.")
+        }
         if let threshold, threshold < 1 || threshold > 50 {
             throw ValidationError("--threshold must be 1...50 (got \(threshold)).")
         }
