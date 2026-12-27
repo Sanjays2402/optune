@@ -291,7 +291,7 @@ private struct DevicesPane: View {
         VStack(alignment: .leading, spacing: OptuneDesign.Spacing.xl) {
             PageHeader(
                 "Devices",
-                subtitle: "HID++ over Bluetooth Low Energy or Logi Bolt receiver."
+                subtitle: "The Logitech mice and keyboards connected to this Mac."
             ) {
                 Button {
                     model.refresh()
@@ -307,16 +307,12 @@ private struct DevicesPane: View {
             } else {
                 VStack(spacing: OptuneDesign.Spacing.lg) {
                     ForEach(model.recognizedDevices) { device in
-                        if let descriptor = DeviceRegistry.descriptor(for: device) {
-                            DeviceDetailCard(
-                                device: device,
-                                descriptor: descriptor,
-                                telemetry: model.telemetry,
-                                isPrimary: device.id == model.primaryDevice?.id
-                            )
-                        } else {
-                            UnknownDeviceCard(device: device)
-                        }
+                        DeviceDetailCard(
+                            device: device,
+                            descriptor: DeviceRegistry.resolved(for: device),
+                            telemetry: model.telemetry,
+                            isPrimary: device.productID == model.primaryDevice?.productID
+                        )
                     }
                 }
             }
@@ -330,7 +326,7 @@ private struct DevicesPane: View {
                 .foregroundStyle(.tertiary)
                 .symbolRenderingMode(.hierarchical)
             Text("No supported device").font(OptuneDesign.Typography.title2)
-            Text("Pair an MX Master family mouse via Bluetooth, or plug in a Bolt receiver.")
+            Text("Pair a Logitech mouse or keyboard over Bluetooth, or connect it with its cable.")
                 .font(OptuneDesign.Typography.body)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -340,36 +336,6 @@ private struct DevicesPane: View {
         }
         .frame(maxWidth: .infinity)
         .padding(OptuneDesign.Spacing.xxl)
-        .glassCard(tint: .gray)
-    }
-}
-
-/// Fallback card for a Logitech device that doesn't appear in `devices.json`.
-/// Shown only as a defensive guard against `recognizedDevices` drift; the
-/// canonical filter still excludes unknown devices.
-private struct UnknownDeviceCard: View {
-    let device: LogitechDevice
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: OptuneDesign.Spacing.sm) {
-            HStack(spacing: OptuneDesign.Spacing.md) {
-                Image(systemName: "questionmark.diamond")
-                    .font(.system(size: 24, weight: .light))
-                    .foregroundColor(.secondary)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Unknown device")
-                        .font(.headline)
-                    Text("PID 0x\(String(format: "%04X", device.productID)) · \(device.transport ?? "unknown")")
-                        .font(.caption.monospaced())
-                        .foregroundColor(.secondary)
-                }
-                Spacer()
-            }
-            Text("This Logitech device isn't in `devices.json` yet. Open an issue or send a PR adding the entry — see [docs/adding-a-device.md](https://github.com/Sanjays2402/optune/blob/main/docs/adding-a-device.md).")
-                .font(.caption)
-                .foregroundColor(.secondary)
-        }
-        .padding(OptuneDesign.Spacing.lg)
         .glassCard(tint: .gray)
     }
 }

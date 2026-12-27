@@ -22,7 +22,7 @@
     {
       "modelName": "MX Master 3S",
       "codename": "mx-master-3s",
-      "pids": ["0xB034", "0x4082", "0x407B"],
+      "pids": ["0xB034"],
       "supportsBattery": true,
       "supportsDPI": true,
       "supportsSmartShift": true,
@@ -118,7 +118,7 @@
     {
       "modelName": "MX Anywhere 3",
       "codename": "mx-anywhere-3",
-      "pids": ["0xB025", "0x406A"],
+      "pids": ["0xB025"],
       "supportsBattery": true,
       "supportsDPI": true,
       "supportsSmartShift": true,

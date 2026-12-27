@@ -17,6 +17,15 @@ public enum AdjustableDPIFeature {
         public let presets: [Int]       // present when device returned an explicit list
 
         public var isStepped: Bool { step != nil }
+
+        /// The device said what it can do. Otherwise this is only the usual range.
+        public var isReported: Bool { step != nil || !presets.isEmpty }
+
+        /// The closest value the sensor has.
+        public func clamp(_ dpi: Int) -> Int {
+            if let nearest = presets.min(by: { abs($0 - dpi) < abs($1 - dpi) }) { return nearest }
+            return Swift.max(min, Swift.min(max, dpi))
+        }
     }
 
     public struct Status: Sendable, Equatable {
@@ -113,6 +122,13 @@ public enum AdjustableDPIFeature {
             defaultDPI: fallback,
             range: range
         )
+    }
+
+    /// Keeps a value within what the sensor reports. The registry only has the last word for a device that
+    /// does not say, so a new mouse with a better sensor is not held to an old limit.
+    public static func clamp(_ dpi: Int, reported range: DPIRange?, device: LogitechDevice) -> Int {
+        if let range, range.isReported { return range.clamp(dpi) }
+        return DeviceRegistry.clampDPI(dpi, for: DeviceRegistry.descriptor(for: device))
     }
 
     // MARK: - Parser
