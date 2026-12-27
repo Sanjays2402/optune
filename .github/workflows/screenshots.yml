@@ -44,4 +44,11 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - name: Build everything and test
-        run: swift build 2>&1 | grep -E "error|warning: (var|unused|cap)|Compiling|Build" | tail -60; swift test --parallel 2>&1 | grep -vE "^\[|Compiling" | tail -40; exit ${PIPESTATUS[0]}
+        run: |
+          set +e
+          swift build > b.log 2>&1; B=$?
+          grep -E "(error|warning):" b.log | sort -u | head -60; tail -5 b.log
+          [ $B = 0 ] || exit $B
+          swift test --parallel > t.log 2>&1; T=$?
+          grep -E "error|failed|Executed|passed" t.log | tail -30
+          exit $T
