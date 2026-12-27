@@ -13,7 +13,6 @@ struct WelcomeWindow: View {
 
     var body: some View {
         ZStack {
-            // Glassy background — same vibe as the rest of the app.
             PageBackground()
                 .ignoresSafeArea()
             VStack(spacing: 0) {
@@ -37,20 +36,11 @@ struct WelcomeWindow: View {
 
     private var hello: some View {
         VStack(spacing: 18) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .fill(.linearGradient(
-                        colors: [.accentColor, .accentColor.opacity(0.55)],
-                        startPoint: .topLeading, endPoint: .bottomTrailing
-                    ))
-                MouseMark(height: 38 * 1.2)
-            }
-            .frame(width: 86, height: 86)
-            .shadow(color: .accentColor.opacity(0.4), radius: 14, y: 4)
+            BrandTile(size: 72)
 
             Text("Welcome to Optune")
                 .font(OptuneDesign.Typography.title)
-            Text("A native macOS configurator for Logitech mice and keyboards. Unifying Bolt, Bluetooth, and USB into a single, lightweight menu-bar app.")
+            Text("A native macOS configurator for Logitech mice and keyboards. For devices connected over Bluetooth or a cable, in one small menu bar app.")
                 .font(.system(size: 13))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

@@ -196,12 +196,13 @@ public final class ActionCatalog: @unchecked Sendable {
         }
     }
 
-    /// Catalog entries grouped by category, preserving insertion order.
-    /// Used by the menu UI so categories land in a predictable order.
-    public var groupedByCategory: [(ActionCatalogEntry.Category, [ActionCatalogEntry])] {
-        ActionCatalogEntry.Category.allCases.compactMap { cat in
-            let items = entries.filter { $0.category == cat }
-            return items.isEmpty ? nil : (cat, items)
+    /// Entries whose name or category contains the query, ignoring case and accents.
+    /// An empty query returns everything.
+    public func matching(_ query: String) -> [ActionCatalogEntry] {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else { return entries }
+        return entries.filter {
+            $0.label.localizedStandardContains(q) || $0.category.rawValue.localizedStandardContains(q)
         }
     }
 }

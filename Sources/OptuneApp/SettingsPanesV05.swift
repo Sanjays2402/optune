@@ -380,7 +380,7 @@ struct KeyboardPane: View {
                             title: "Backlight",
                             subtitle: "Turn the keyboard backlight on or off."
                         ) {
-                            iconBlock("light.max", tint: .mint)
+                            iconBlock("light.max", tint: .secondary)
                         } trailing: {
                             Toggle("", isOn: $blEnabled)
                                 .toggleStyle(.switch)
@@ -396,7 +396,7 @@ struct KeyboardPane: View {
                                 title: "Mode",
                                 subtitle: "Auto fades when you stop typing. Always on holds at the level below."
                             ) {
-                                iconBlock("sun.max", tint: .yellow)
+                                iconBlock("sun.max", tint: .secondary)
                             } trailing: {
                                 Picker("", selection: $blMode) {
                                     Text("Auto").tag(UInt8(1))
@@ -447,7 +447,7 @@ struct KeyboardPane: View {
                                 ? "When off, the F-row defaults to brightness, volume, and other media keys."
                                 : "Read-only: this keyboard reports Fn-lock as not user-invertible."
                         ) {
-                            iconBlock("keyboard", tint: .indigo)
+                            iconBlock("keyboard", tint: .secondary)
                         } trailing: {
                             Toggle("", isOn: $fnLockOn)
                                 .toggleStyle(.switch)
@@ -513,7 +513,7 @@ struct OnboardPane: View {
                             title: "Run from",
                             subtitle: "Host mode uses the settings above. Onboard runs the slot you pick below — settings persist with the mouse across machines."
                         ) {
-                            iconBlock("internaldrive", tint: .purple)
+                            iconBlock("internaldrive", tint: .secondary)
                         } trailing: {
                             Picker("", selection: $mode) {
                                 Text("Host").tag(UInt8(2))
@@ -533,7 +533,7 @@ struct OnboardPane: View {
                                 title: "Active slot",
                                 subtitle: "The mouse stores up to \(count) profile\(count == 1 ? "" : "s") in flash. Slot 1 is the factory default."
                             ) {
-                                iconBlock("number.circle", tint: .pink)
+                                iconBlock("number.circle", tint: .secondary)
                             } trailing: {
                                 Picker("", selection: $slot) {
                                     ForEach(1...max(count, 1), id: \.self) { i in
@@ -682,7 +682,7 @@ struct NotificationsPane: View {
                         title: "Host switches",
                         subtitle: "Alert when a multi-host device flips to a different paired computer."
                     ) {
-                        iconBlock("rectangle.connected.to.line.below", tint: .indigo)
+                        iconBlock("rectangle.connected.to.line.below", tint: .secondary)
                     } trailing: {
                         Toggle("", isOn: $hostAlerts)
                             .toggleStyle(.switch)
@@ -795,7 +795,7 @@ struct UpdatesPane: View {
                         title: "Open Releases page",
                         subtitle: "Browse all builds on GitHub."
                     ) {
-                        iconBlock("safari", tint: .indigo)
+                        iconBlock("safari", tint: .secondary)
                     } trailing: {
                         Button("Open") {
                             NSWorkspace.shared.open(URL(string: "https://github.com/Sanjays2402/optune/releases")!)

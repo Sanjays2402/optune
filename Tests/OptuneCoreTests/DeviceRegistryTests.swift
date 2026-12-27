@@ -10,6 +10,8 @@ final class DeviceRegistryTests: XCTestCase {
                        "DeviceRegistry.all should not be empty — devices.json may be malformed")
     }
 
+    func testDevicesFileIsFound() { XCTAssertTrue(DeviceRegistry.isBundled) }
+
     /// Sanity check on the canonical MX Master 3S — must always match
     /// the Bolt receiver PID `0xB034` regardless of load source.
     func testMxMaster3SLookup() {

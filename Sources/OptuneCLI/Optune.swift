@@ -427,6 +427,8 @@ struct Doctor: AsyncParsableCommand {
             print("✓ \(devices.count) Logitech HID interface\(devices.count == 1 ? "" : "s") visible")
         }
 
+        print(DeviceRegistry.isBundled ? "✓ device list: loaded" : "⚠ device list: file missing, using the built-in copy")
+
         let recognized = devices.compactMap { DeviceRegistry.descriptor(for: $0) }
         if recognized.isEmpty {
             print("✗ No devices matched a built-in descriptor (\(DeviceRegistry.all.count) descriptors registered).")

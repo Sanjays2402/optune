@@ -112,7 +112,7 @@ struct AutomationSection: View {
                     title: "Easy-Switch hotkeys",
                     subtitle: "⌃⌥1, ⌃⌥2 and ⌃⌥3 move your mouse to host 1, 2 or 3 from anywhere."
                 ) {
-                    tile("rectangle.connected.to.line.below", .indigo)
+                    tile("rectangle.connected.to.line.below", .secondary)
                 } trailing: {
                     Toggle("", isOn: Binding(
                         get: { automation.hostHotkeysEnabled },
@@ -125,7 +125,7 @@ struct AutomationSection: View {
                     title: "Allow optune:// links",
                     subtitle: "Lets Shortcuts, scripts and links control the device. Off by default — any web page can open a link."
                 ) {
-                    tile("link", .teal)
+                    tile("link", .secondary)
                 } trailing: {
                     Toggle("", isOn: Binding(
                         get: { automation.urlEnabled },

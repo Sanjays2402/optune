@@ -23,7 +23,7 @@ struct ShortcutRecorderSheet: View {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .strokeBorder(Color.accentColor.opacity(captured == nil ? 0.5 : 0.9), lineWidth: 1.2)
                 Text(captured.map { KeyCombo.format(keyCode: $0.code, modifiers: $0.mods) } ?? "Waiting for keys…")
-                    .font(.system(size: 26, weight: .semibold, design: .rounded))
+                    .font(.system(size: 26, weight: .semibold))
                     .foregroundStyle(captured == nil ? .secondary : .primary)
                 KeyCaptureView { code, mods in captured = (code, mods) }
                     .frame(width: 1, height: 1)
@@ -39,7 +39,7 @@ struct ShortcutRecorderSheet: View {
                     }
                     dismiss()
                 }
-                .buttonStyle(.glassProminent)
+                .buttonStyle(.prominentAction)
                 .disabled(captured == nil)
             }
         }

@@ -50,10 +50,10 @@ struct WheelPane: View {
                     ) {
                         ZStack {
                             RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .fill(Color.teal.opacity(0.14))
+                                .fill(Color.primary.opacity(0.06))
                             Image(systemName: "circle.dotted.circle")
                                 .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(.teal)
+                                .foregroundStyle(.secondary)
                         }
                         .frame(width: 22, height: 22)
                     } trailing: {
@@ -72,10 +72,10 @@ struct WheelPane: View {
                     ) {
                         ZStack {
                             RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .fill(Color.indigo.opacity(0.14))
+                                .fill(Color.primary.opacity(0.06))
                             Image(systemName: "arrow.up.arrow.down")
                                 .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(.indigo)
+                                .foregroundStyle(.secondary)
                         }
                         .frame(width: 22, height: 22)
                     } trailing: {
@@ -96,7 +96,7 @@ struct WheelPane: View {
             }
         }
         .padding(OptuneDesign.Spacing.xl)
-        .glassSurface(cornerRadius: OptuneDesign.Radius.card)
+        .surface(cornerRadius: OptuneDesign.Radius.card)
     }
 
     @ViewBuilder
@@ -152,7 +152,7 @@ struct WheelPane: View {
             }
         }
         .padding(OptuneDesign.Spacing.xl)
-        .glassSurface(cornerRadius: OptuneDesign.Radius.card)
+        .surface(cornerRadius: OptuneDesign.Radius.card)
     }
 
     @ViewBuilder
@@ -182,10 +182,10 @@ struct WheelPane: View {
                     ) {
                         ZStack {
                             RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .fill(Color.purple.opacity(0.14))
+                                .fill(Color.primary.opacity(0.06))
                             Image(systemName: "arrow.left.arrow.right")
                                 .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(.purple)
+                                .foregroundStyle(.secondary)
                         }
                         .frame(width: 22, height: 22)
                     } trailing: {
@@ -204,10 +204,10 @@ struct WheelPane: View {
                     ) {
                         ZStack {
                             RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .fill(Color.pink.opacity(0.14))
+                                .fill(Color.primary.opacity(0.06))
                             Image(systemName: "arrow.left.arrow.right.circle")
                                 .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(.pink)
+                                .foregroundStyle(.secondary)
                         }
                         .frame(width: 22, height: 22)
                     } trailing: {
@@ -228,7 +228,7 @@ struct WheelPane: View {
             }
         }
         .padding(OptuneDesign.Spacing.xl)
-        .glassSurface(cornerRadius: OptuneDesign.Radius.card)
+        .surface(cornerRadius: OptuneDesign.Radius.card)
     }
 
     private var currentSpeed: Double? {
@@ -297,7 +297,7 @@ struct HostsPane: View {
                     Spacer()
                 }
                 .padding(OptuneDesign.Spacing.lg)
-                .glassSurface(cornerRadius: OptuneDesign.Radius.group)
+                .surface(cornerRadius: OptuneDesign.Radius.group)
             }
         }
         .alert("Switch host?", isPresented: Binding(
@@ -337,7 +337,7 @@ struct HostsPane: View {
         }
         .frame(maxWidth: .infinity)
         .padding(OptuneDesign.Spacing.xxl)
-        .glassCard(tint: .gray)
+        .card()
     }
 }
 
@@ -488,10 +488,10 @@ struct GeneralPane: View {
                     ) {
                         ZStack {
                             RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .fill(Color.purple.opacity(0.14))
+                                .fill(Color.primary.opacity(0.06))
                             Image(systemName: "power")
                                 .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(.purple)
+                                .foregroundStyle(.secondary)
                         }
                         .frame(width: 22, height: 22)
                     } trailing: {

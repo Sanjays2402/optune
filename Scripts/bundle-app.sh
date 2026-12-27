@@ -29,6 +29,21 @@ mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
 
 cp "$BUILD_DIR/OptuneApp" "$APP_DIR/Contents/MacOS/OptuneApp"
 
+# The command line tool lives next to the app's own program.
+if [[ -x "$BUILD_DIR/optune" ]]; then
+  cp "$BUILD_DIR/optune" "$APP_DIR/Contents/MacOS/optune"
+fi
+
+# devices.json and the mouse photo. The app is not complete without them.
+for target in OptuneCore OptuneUI; do
+  bundle="$BUILD_DIR/optune_$target.bundle"
+  if [[ ! -d "$bundle" ]]; then
+    echo "Missing $bundle" >&2
+    exit 1
+  fi
+  cp -R "$bundle" "$APP_DIR/Contents/Resources/"
+done
+
 # Copy procedural app icon if it exists.
 if [[ -f Resources/AppIcon.icns ]]; then
   cp Resources/AppIcon.icns "$APP_DIR/Contents/Resources/AppIcon.icns"

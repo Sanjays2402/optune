@@ -216,10 +216,13 @@ public enum DeviceRegistry {
         mxVertical, mxAnywhere3S, mxAnywhere3, mxAnywhere2S,
     ]
 
+    /// Whether `devices.json` came along with the program.
+    public static var isBundled: Bool { OptuneResources.url("devices", "json", in: "OptuneCore") != nil }
+
     /// Lazily loaded from the bundled `devices.json`, with the hardcoded
     /// fallbacks above as a safety net.
     public static let all: [DeviceDescriptor] = {
-        guard let url = Bundle.module.url(forResource: "devices", withExtension: "json"),
+        guard let url = OptuneResources.url("devices", "json", in: "OptuneCore"),
               let data = try? Data(contentsOf: url),
               let file = try? JSONDecoder().decode(DeviceRegistryFile.self, from: data),
               file.version == 1

@@ -25,3 +25,15 @@ jobs:
 
       - name: Run tests
         run: swift test --parallel
+
+      # The app has to find its files when it is not next to the build folder.
+      - name: Package the app and try it
+        run: |
+          bash Scripts/bundle-app.sh release
+          codesign --force --deep --sign - .build/OptuneApp.app
+          mv .build/OptuneApp.app "$RUNNER_TEMP/Optune.app"
+          test -f "$(find "$RUNNER_TEMP/Optune.app" -name devices.json)"
+          test -f "$(find "$RUNNER_TEMP/Optune.app" -name mx-master-3s.png)"
+          mv .build .build-away
+          "$RUNNER_TEMP/Optune.app/Contents/MacOS/optune" doctor | tee doctor.txt
+          grep -q "device list: loaded" doctor.txt

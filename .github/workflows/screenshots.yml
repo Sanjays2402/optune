@@ -18,6 +18,10 @@ jobs:
         run: swift build -c release --product OptuneShowcase
       - name: Bundle
         run: bash Scripts/bundle-showcase.sh release
+      - name: App icon
+        run: |
+          swift Scripts/generate_appicon.swift
+          iconutil -c icns Resources/AppIcon.iconset -o Resources/AppIcon.icns
       - name: Prepare
         run: mkdir -p shots
       - name: Capture scenes
@@ -32,13 +36,16 @@ jobs:
             ls -la "$OUT" 2>&1 || echo "missing $OUT"; head -5 "shots/$1-$2$4.log"
           }
           for mode in dark light; do
-            for scene in hero menu pointer battery buttons shapes; do shoot $scene $mode "--render" ""; done
+            for scene in hero menu pointer battery buttons; do shoot $scene $mode "--render" ""; done
           done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: screenshots
-          path: shots/*
+          path: |
+            shots/*
+            Resources/AppIcon.icns
+            Resources/AppIcon.iconset/*
   check:
     runs-on: ${{ inputs.runner }}
     steps:
@@ -51,4 +58,9 @@ jobs:
           [ $B = 0 ] || exit $B
           swift test --parallel > t.log 2>&1; T=$?
           grep -E "error|failed|Executed|passed" t.log | tail -30
-          exit $T
+          [ $T = 0 ] || exit $T
+          swift build -c release > c.log 2>&1 || { tail -30 c.log; exit 1; }
+          bash Scripts/bundle-app.sh release && codesign --force --deep --sign - .build/OptuneApp.app
+          mv .build/OptuneApp.app "$RUNNER_TEMP/Optune.app"; mv .build .build-away
+          find "$RUNNER_TEMP/Optune.app"
+          "$RUNNER_TEMP/Optune.app/Contents/MacOS/optune" doctor
