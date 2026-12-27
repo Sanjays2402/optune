@@ -64,6 +64,21 @@ jobs:
           mkdir -p dist
           cp -R .build/OptuneApp.app dist/Optune.app
 
+      # Never publish an app that cannot find its own files. 0.9.0 shipped
+      # without devices.json and without the optune command.
+      - name: Smoke test the staged app
+        run: |
+          set -euo pipefail
+          APP="dist/Optune.app"
+          test -x "$APP/Contents/MacOS/OptuneApp"
+          test -x "$APP/Contents/MacOS/optune"
+          test -f "$(find "$APP" -name devices.json)"
+          test -f "$(find "$APP" -name mx-master-3s.png)"
+          # Prove it does not depend on the build folder still being there.
+          mv .build .build-away
+          "$APP/Contents/MacOS/optune" doctor | tee doctor.txt
+          grep -q "device list: loaded" doctor.txt
+
       - name: Create ZIP
         run: |
           cd dist
