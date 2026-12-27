@@ -68,7 +68,7 @@ private struct MenuBarLabel: View {
                 .foregroundStyle(iconTint)
             if let label = trailingLabel {
                 Text(label)
-                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                    .font(.system(size: 11, weight: .semibold))
                     .monospacedDigit()
             }
         }

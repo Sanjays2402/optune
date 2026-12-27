@@ -67,8 +67,8 @@ public enum OnboardProfilesFeature {
         on transport: HIDPPTransport,
         featureIndex: UInt8
     ) async throws -> Mode {
-        // function 0x1 — getActiveProfileMode
-        let resp = try await transport.sendLong(featureIndex: featureIndex, function: 0x1)
+        // function 0x2 — getOnboardMode. Function 0x1 is the setter.
+        let resp = try await transport.sendLong(featureIndex: featureIndex, function: 0x2)
         return Mode(rawValue: resp.params.first ?? 0xFF) ?? .unknown
     }
 
@@ -76,13 +76,13 @@ public enum OnboardProfilesFeature {
         on transport: HIDPPTransport,
         featureIndex: UInt8
     ) async throws -> UInt8 {
-        // function 0x4 — getActiveProfile
+        // function 0x4 — getCurrentProfile → 16-bit sector; the low byte is the slot
         let resp = try await transport.sendLong(featureIndex: featureIndex, function: 0x4)
-        return resp.params.first ?? 0
+        return resp.params.count > 1 ? resp.params[1] : 0
     }
 
     /// Switch between onboard-profile mode (mouse runs from flash) and host-mode
-    /// (driver pushes settings each session). function 0x2 — setActiveProfileMode.
+    /// (driver pushes settings each session). function 0x1 — setOnboardMode.
     public static func setMode(
         on transport: HIDPPTransport,
         featureIndex: UInt8,
@@ -92,13 +92,13 @@ public enum OnboardProfilesFeature {
         params[0] = mode.rawValue
         _ = try await transport.sendLong(
             featureIndex: featureIndex,
-            function: 0x2,
+            function: 0x1,
             params: params
         )
     }
 
-    /// Switch the active onboard slot (1...profileCount). function 0x5 —
-    /// setActiveProfile. Only meaningful when mode == .onboard.
+    /// Switch the active onboard slot (1...profileCount). function 0x3 —
+    /// setCurrentProfile. Only meaningful when mode == .onboard.
     public static func setActiveProfile(
         on transport: HIDPPTransport,
         featureIndex: UInt8,
@@ -109,7 +109,7 @@ public enum OnboardProfilesFeature {
         params[1] = profile     // 1-indexed
         _ = try await transport.sendLong(
             featureIndex: featureIndex,
-            function: 0x5,
+            function: 0x3,
             params: params
         )
     }

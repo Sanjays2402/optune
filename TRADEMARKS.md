@@ -6,7 +6,7 @@
 
 "Logitech", "Logi", "Logi Bolt", "Options+", "MX", "MX Master", "MX Anywhere", "MX Vertical", "Easy-Switch", "SmartShift", "Unifying" and related names and logos are trademarks or registered trademarks of Logitech and/or its affiliates. "Apple", "Mac", "macOS", "Mission Control", "Liquid Glass", "SF Symbols" and "Swift" are trademarks of Apple Inc. "GitHub" is a trademark of GitHub, Inc. "Homebrew" is a trademark of its respective owners. All other trademarks belong to their owners.
 
-These names appear in Optune, its documentation and its website **only to identify the products Optune is compatible with** (nominative use). No trademark owner's logos, icons, fonts or artwork are used, and no endorsement is implied. Screenshots are generated from synthetic demo data.
+These names appear in Optune, its documentation and its website **only to identify the products Optune is compatible with** (nominative use). No trademark owner's logos, icons, fonts or artwork are used, and no endorsement is implied. The app shows an independent photograph of a mouse to point at its controls; the logo on it has been removed. Screenshots are generated from synthetic demo data.
 
 ## The Optune name and icon
 

@@ -22,13 +22,10 @@ public struct HIDPPResponse: Sendable, Equatable {
     public var isError: Bool { featureIndex == 0xFF }
 
     /// Best-effort error code when `isError` is true.
-    /// HID++ 2.0 error frame:
-    /// `[reportID][devIdx][0xFF][fn|swID][failedFeatureIdx][failedFn][errorCode]`
-    /// so the code is byte 6. This used to read byte 5, the failed function
-    /// number, and report it as the error code.
+    /// HID++ 2.0 error frame: `[reportID][devIdx][0xFF][failedFeatureIdx][failedFn|swID][errorCode]`.
     public var errorCode: UInt8? {
-        guard isError, raw.count >= 7 else { return nil }
-        return raw[6]
+        guard isError, raw.count >= 6 else { return nil }
+        return raw[5]
     }
 }
 
@@ -77,12 +74,18 @@ public final class HIDPPTransport: @unchecked Sendable {
 
     private let device: IOHIDDevice
     private let queue = DispatchQueue(label: "io.github.sanjays2402.optune.hidpp", qos: .userInitiated)
-    private var inputBuffer: UnsafeMutablePointer<UInt8>
-    private let inputBufferSize: CFIndex
+    private let inbox: Inbox
 
     /// Pending continuations keyed by software-ID (1...15; 0 is reserved for hardware events).
-    private var pending: [UInt8: CheckedContinuation<HIDPPResponse, Error>] = [:]
+    private var pending: [UInt8: Pending] = [:]
+    private struct Pending {
+        let key: HIDPPRequestKey
+        let continuation: CheckedContinuation<HIDPPResponse, Error>
+    }
     private var nextSWID: UInt8 = 1
+    /// Which request last used a software ID, so that an old timeout cannot end a newer request.
+    private var requestIDs: [UInt8: UInt64] = [:]
+    private var nextRequestID: UInt64 = 0
     private var isOpen = false
     private var deviceIndex: UInt8 = 0xFF
 
@@ -99,50 +102,52 @@ public final class HIDPPTransport: @unchecked Sendable {
             throw HIDPPError.deviceNotFound
         }
         self.device = hidDevice
-        self.inputBufferSize = 64
-        self.inputBuffer = UnsafeMutablePointer<UInt8>.allocate(capacity: 64)
-        self.inputBuffer.initialize(repeating: 0, count: 64)
+        self.inbox = Inbox(device: hidDevice)
 
         let openResult = IOHIDDeviceOpen(hidDevice, IOOptionBits(kIOHIDOptionsTypeNone))
-        guard openResult == kIOReturnSuccess else {
-            inputBuffer.deallocate()
-            throw HIDPPError.openFailed(openResult)
-        }
+        guard openResult == kIOReturnSuccess else { throw HIDPPError.openFailed(openResult) }
         isOpen = true
+        inbox.owner = self
 
-        let context = Unmanaged.passUnretained(self).toOpaque()
         IOHIDDeviceRegisterInputReportCallback(
             hidDevice,
-            inputBuffer,
-            inputBufferSize,
+            inbox.buffer,
+            Inbox.size,
             HIDPPTransport.inputReportCallback,
-            context
+            Unmanaged.passUnretained(inbox).toOpaque()
         )
+        // IOKit may still deliver a report after IOHIDDeviceCancel returns. The handler runs once it no
+        // longer will, and holding the inbox until then keeps the buffer and the callback context alive.
+        let inbox = self.inbox
+        IOHIDDeviceSetCancelHandler(hidDevice) {
+            IOHIDDeviceClose(inbox.device, IOOptionBits(kIOHIDOptionsTypeNone))
+        }
         // Use dispatch queue (works in CLI w/o active CFRunLoop).
         IOHIDDeviceSetDispatchQueue(hidDevice, queue)
         IOHIDDeviceActivate(hidDevice)
     }
 
     deinit {
-        close()
-        inputBuffer.deallocate()
+        // No `queue.sync` here: the last reference can go away on the queue itself, and waiting for
+        // the queue from the queue is a crash. Nobody else can reach the state any more.
+        shutDown()
     }
 
     public func close() {
-        queue.sync {
-            guard isOpen else { return }
-            isOpen = false
-            // Cancel scheduled queue dispatch — IOKit handles callback teardown.
-            // Do NOT call IOHIDDeviceRegisterInputReportCallback(..., nil, nil) here:
-            // after IOHIDDeviceActivate, the callback is owned by the dispatch queue
-            // and explicit deregister crashes inside IOKit.
-            IOHIDDeviceCancel(device)
-            IOHIDDeviceClose(device, IOOptionBits(kIOHIDOptionsTypeNone))
-            // Fail any pending requests so callers don't hang.
-            for (_, cont) in pending { cont.resume(throwing: HIDPPError.closed) }
-            pending.removeAll()
-            eventSubscribers.removeAll()
-        }
+        queue.sync { shutDown() }
+    }
+
+    private func shutDown() {
+        guard isOpen else { return }
+        isOpen = false
+        // Closing happens in the cancel handler. Do NOT call
+        // IOHIDDeviceRegisterInputReportCallback(..., nil, nil) here: after IOHIDDeviceActivate, the
+        // callback is owned by the dispatch queue and explicit deregister crashes inside IOKit.
+        IOHIDDeviceCancel(device)
+        // Fail any pending requests so callers don't hang.
+        for (_, request) in pending { request.continuation.resume(throwing: HIDPPError.closed) }
+        pending.removeAll()
+        eventSubscribers.removeAll()
     }
 
     /// Subscribe to hardware-initiated HID++ notifications (swID==0). Returns a
@@ -219,13 +224,14 @@ public final class HIDPPTransport: @unchecked Sendable {
                     continuation.resume(throwing: HIDPPError.noFreeSoftwareID)
                     return
                 }
-                pending[swID] = continuation
+                let key = HIDPPRequestKey(featureIndex: featureIndex, functionAndSWID: (function << 4) | swID)
+                pending[swID] = Pending(key: key, continuation: continuation)
 
                 // Build payload: [devIdx][featureIdx][fn<<4|swid][params padded to size]
                 var payload = [UInt8](repeating: 0, count: payloadSize)
                 payload[0] = deviceIndex
                 payload[1] = featureIndex
-                payload[2] = (function << 4) | (swID & 0x0F)
+                payload[2] = key.functionAndSWID
                 for (i, b) in params.prefix(payloadSize - 3).enumerated() {
                     payload[3 + i] = b
                 }
@@ -251,10 +257,13 @@ public final class HIDPPTransport: @unchecked Sendable {
                 }
 
                 // Schedule timeout on the same queue.
-                queue.asyncAfter(deadline: .now() + timeout) { [self] in
-                    if let cont = pending.removeValue(forKey: swID) {
-                        cont.resume(throwing: HIDPPError.timeout)
-                    }
+                let id = nextRequestID
+                nextRequestID &+= 1
+                requestIDs[swID] = id
+                queue.asyncAfter(deadline: .now() + timeout) { [weak self] in
+                    // The software ID may belong to a newer request by now.
+                    guard let self, self.requestIDs[swID] == id else { return }
+                    self.pending.removeValue(forKey: swID)?.continuation.resume(throwing: HIDPPError.timeout)
                 }
             }
         }
@@ -272,77 +281,56 @@ public final class HIDPPTransport: @unchecked Sendable {
 
     // MARK: - IOHID callback
 
+    /// What IOKit writes to and calls back with. It outlives the transport for as long as IOKit needs it.
+    private final class Inbox: @unchecked Sendable {
+        static let size = 64
+        let device: IOHIDDevice
+        let buffer: UnsafeMutablePointer<UInt8>
+        weak var owner: HIDPPTransport?
+
+        init(device: IOHIDDevice) {
+            self.device = device
+            buffer = .allocate(capacity: Inbox.size)
+            buffer.initialize(repeating: 0, count: Inbox.size)
+        }
+
+        deinit { buffer.deallocate() }
+    }
+
     private static let inputReportCallback: IOHIDReportCallback = { context, _, _, _, reportID, report, length in
-        guard let context = context else { return }
-        let me = Unmanaged<HIDPPTransport>.fromOpaque(context).takeUnretainedValue()
-        var bytes = [UInt8](repeating: 0, count: Int(length))
-        for i in 0..<Int(length) { bytes[i] = report[i] }
-        // IOKit strips report ID into a separate parameter on macOS; reattach for parsing.
-        var full = [UInt8(reportID)] + bytes
-        // Some macOS versions DO include the report ID in `report`. Detect duplicate header.
-        if bytes.first == UInt8(reportID) { full = bytes }
+        guard let context, length > 0 else { return }
+        guard let owner = Unmanaged<Inbox>.fromOpaque(context).takeUnretainedValue().owner else { return }
+        let id = UInt8(truncatingIfNeeded: reportID)
+        var full = Array(UnsafeBufferPointer(start: report, count: Int(length)))
+        // Depending on the macOS version the report ID is in the report, or only in its own argument.
+        if full.first != id { full.insert(id, at: 0) }
         if ProcessInfo.processInfo.environment["OPTUNE_HIDPP_DEBUG"] != nil {
             let hex = full.map { String(format: "%02X", $0) }.joined(separator: " ")
             FileHandle.standardError.write(Data("[hidpp rx] \(hex)\n".utf8))
         }
-        me.handleIncoming(full)
+        owner.handleIncoming(full)
     }
 
     private func handleIncoming(_ raw: [UInt8]) {
-        // Minimum HID++ frame is 4 bytes: reportID, devIdx, featureIdx, fn|swid.
-        guard raw.count >= 4 else { return }
-        let reportID = raw[0]
-        guard reportID == HIDPP.reportShort || reportID == HIDPP.reportLong else { return }
-
-        let devIdx = raw[1]
-        let featureIdx = raw[2]
-        let fnByte = raw[3]
-        let function = (fnByte >> 4) & 0x0F
-        let swID = fnByte & 0x0F
-        let params = Array(raw.dropFirst(4))
-
-        // sw-id 0 means hardware-initiated event (button press, thumb-wheel
-        // diversion, gesture frame, host-switch). Fan out to subscribers on
-        // the serial queue and return — there's no waiting continuation.
-        guard swID != 0 else {
-            queue.async { [self] in
-                guard !eventSubscribers.isEmpty else { return }
-                let response = HIDPPResponse(
-                    reportID: reportID,
-                    deviceIndex: devIdx,
-                    featureIndex: featureIdx,
-                    function: function,
-                    swID: 0,
-                    params: params,
-                    raw: raw
-                )
-                for sub in eventSubscribers { sub.handler(response) }
-            }
-            return
-        }
-
+        guard let frame = HIDPPFrame.decode(raw) else { return }
         queue.async { [self] in
-            guard let cont = pending.removeValue(forKey: swID) else { return }
-            // Error frame: featureIdx == 0xFF, payload encodes [failedFeatureIdx][failedFn][errorCode]
-            if featureIdx == 0xFF, raw.count >= 7 {
-                let failedFeature = raw[4]
-                let failedFn = raw[5]
-                let errCode = raw[6]
-                cont.resume(throwing: HIDPPError.errorResponse(
-                    featureIndex: failedFeature, function: failedFn, errorCode: errCode))
-                return
+            switch frame {
+            case .event(let response):
+                for subscriber in eventSubscribers { subscriber.handler(response) }
+            case .reply(let key, let response):
+                take(key)?.resume(returning: response)
+            case .failure(let key, let code):
+                take(key)?.resume(throwing: HIDPPError.errorResponse(
+                    featureIndex: key.featureIndex, function: key.function, errorCode: code))
             }
-            let response = HIDPPResponse(
-                reportID: reportID,
-                deviceIndex: devIdx,
-                featureIndex: featureIdx,
-                function: function,
-                swID: swID,
-                params: params,
-                raw: raw
-            )
-            cont.resume(returning: response)
         }
+    }
+
+    /// The request a reply belongs to. Every program that has the device open sees every reply, so the
+    /// software ID alone could match the answer to a question another program asked.
+    private func take(_ key: HIDPPRequestKey) -> CheckedContinuation<HIDPPResponse, Error>? {
+        guard pending[key.swID]?.key == key else { return nil }
+        return pending.removeValue(forKey: key.swID)?.continuation
     }
 
     // MARK: - Device discovery
@@ -359,6 +347,10 @@ public final class HIDPPTransport: @unchecked Sendable {
         // Don't open the manager here — `IOHIDDeviceOpen` later does the work.
         guard let raw = IOHIDManagerCopyDevices(manager) as? Set<IOHIDDevice>, !raw.isEmpty else {
             return nil
+        }
+        // The very interface the enumerator saw, if it is still there.
+        if let id = wanted.registryID, let same = raw.first(where: { HIDEnumerator.registryID(of: $0) == id }) {
+            return same
         }
         // One physical device exposes several HID interfaces under the same
         // PID (mouse, keyboard, vendor HID++). Matching on PID alone could

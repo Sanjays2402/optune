@@ -158,14 +158,15 @@ final class RemapEngine {
         // Reconcile: get every control, divert the bound ones, un-divert the rest.
         do {
             let controls = (try? await ReprogControlsV4Feature.snapshot(on: transport)) ?? []
-            for control in controls where control.isReprogrammable {
+            for control in controls where control.isDivertable {
                 let action = map[control.cid]
                 let hasGestures = gmap[control.cid] != nil
                 let wantDiverted = hasGestures || (action != nil && action != .some(.none))
                 _ = try? await ReprogControlsV4Feature.setReporting(
                     on: transport,
                     featureIndex: featureIndex,
-                    reporting: .init(cid: control.cid, diverted: wantDiverted, rawXYDiverted: hasGestures)
+                    reporting: .init(cid: control.cid, diverted: wantDiverted,
+                                     rawXYDiverted: control.supportsRawXY ? hasGestures : nil)
                 )
             }
         }
@@ -174,9 +175,9 @@ final class RemapEngine {
         if subToken == nil {
             subToken = transport.addEventSubscriber { [weak self] response in
                 guard let self else { return }
-                if let event = ReprogControlsV4Feature.decodeButtonEvent(response) {
+                if let event = ReprogControlsV4Feature.decodeButtonEvent(response, featureIndex: featureIndex) {
                     Task { @MainActor in self.handle(event: event) }
-                } else if let xy = ReprogControlsV4Feature.decodeRawXYEvent(response) {
+                } else if let xy = ReprogControlsV4Feature.decodeRawXYEvent(response, featureIndex: featureIndex) {
                     Task { @MainActor in self.recognizer.move(dx: xy.dx, dy: xy.dy) }
                 }
             }
@@ -190,11 +191,11 @@ final class RemapEngine {
             subToken = nil
         }
         let controls = (try? await ReprogControlsV4Feature.snapshot(on: transport)) ?? []
-        for control in controls where control.isReprogrammable {
+        for control in controls where control.isDivertable {
             _ = try? await ReprogControlsV4Feature.setReporting(
                 on: transport,
                 featureIndex: featureIndex,
-                reporting: .init(cid: control.cid, diverted: false)
+                reporting: .init(cid: control.cid, diverted: false, rawXYDiverted: control.supportsRawXY ? false : nil)
             )
         }
         bindings.removeAll()

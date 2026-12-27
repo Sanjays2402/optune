@@ -19,6 +19,7 @@ rm -rf "$APP_DIR"
 mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
 
 cp "$BUILD_DIR/OptuneShowcase" "$APP_DIR/Contents/MacOS/OptuneShowcase"
+cp -R "$BUILD_DIR"/optune_*.bundle "$APP_DIR/Contents/Resources/"
 
 cat > "$APP_DIR/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>

@@ -321,23 +321,42 @@ final class DeviceModel: ObservableObject {
         }
         self.devices = next
         self.lastRefresh = Date()
-        // For any newly-appearing device, hydrate persisted remap bindings and
-        // stand up the RemapEngine asynchronously.
-        if !appearing.isEmpty {
-            for device in next where appearing.contains(device.productID) {
-                storedDPIStages = store.settings(for: device).dpiStages ?? []
-                let persisted = store.settings(for: device).remapBindings ?? []
-                let persistedGestures = store.settings(for: device).gestureBindings ?? []
-                if !persisted.isEmpty || !persistedGestures.isEmpty {
-                    var map: [UInt16: RemapAction] = [:]
-                    for b in persisted { map[b.cid] = b.action }
-                    self.remapBindings = map
-                    var gmap: [UInt16: [GestureDirection: RemapAction]] = [:]
-                    for g in persistedGestures { gmap[g.cid, default: [:]][g.direction] = g.action }
-                    self.gestureActions = gmap
-                    Task { [weak self] in await self?.reconcileRemapEngine(for: device) }
-                }
-            }
+        syncSession()
+    }
+
+    /// Which connection the saved settings, remaps and open transport belong to.
+    private struct Session: Equatable {
+        let productID: Int
+        let registryID: UInt64?
+    }
+    private var session: Session?
+
+    /// Starts over when the primary device changed or came back. A mouse that slept or was switched to
+    /// another computer returns as a new connection: the old transport is dead, and the mouse has
+    /// forgotten which buttons were diverted.
+    private func syncSession() {
+        let primary = primaryDevice
+        let now = primary.map { Session(productID: $0.productID, registryID: $0.registryID) }
+        guard now != session else { return }
+        session = now
+        remapEngine = nil
+        remapTransport?.close()
+        remapTransport = nil
+        identifyToken = nil
+        pressedCIDs = []
+        guard let primary else {
+            telemetry = DeviceTelemetry()
+            return
+        }
+        let settings = store.settings(for: primary)
+        storedDPIStages = settings.dpiStages ?? []
+        remapBindings = Dictionary((settings.remapBindings ?? []).map { ($0.cid, $0.action) }, uniquingKeysWith: { $1 })
+        var gestures: [UInt16: [GestureDirection: RemapAction]] = [:]
+        for g in settings.gestureBindings ?? [] { gestures[g.cid, default: [:]][g.direction] = g.action }
+        gestureActions = gestures
+        Task { [weak self] in
+            await self?.reconcileRemapEngine(for: primary)
+            await self?.pollTelemetry()
         }
     }
 
@@ -643,6 +662,8 @@ final class DeviceModel: ObservableObject {
             remapEngine = RemapEngine(transport: transport)
         }
         remapEngine?.paused = identifyToken != nil
+        // The device may have gone away while it was being asked.
+        guard remapTransport === transport else { return }
         await remapEngine?.apply(bindings: bindings, gestures: gestureBindings, featureIndex: lookup.featureIndex)
         // apply() un-diverts controls without a binding; identify mode needs them all diverted.
         if identifyToken != nil {
@@ -653,11 +674,11 @@ final class DeviceModel: ObservableObject {
     /// Divert (or release) every reprogrammable control on `transport`.
     private func setAllDiverted(_ diverted: Bool, on transport: HIDPPTransport, featureIndex: UInt8) async {
         let controls = (try? await ReprogControlsV4Feature.snapshot(on: transport)) ?? []
-        for control in controls where control.isReprogrammable {
+        for control in controls where control.isDivertable {
             _ = try? await ReprogControlsV4Feature.setReporting(
                 on: transport,
                 featureIndex: featureIndex,
-                reporting: .init(cid: control.cid, diverted: diverted)
+                reporting: .init(cid: control.cid, diverted: diverted, rawXYDiverted: control.supportsRawXY ? false : nil)
             )
         }
     }
@@ -684,7 +705,8 @@ final class DeviceModel: ObservableObject {
             self.identifyFeatureIndex = lookup.featureIndex
             self.remapEngine?.paused = true
             self.identifyToken = transport.addEventSubscriber { [weak self] response in
-                guard let event = ReprogControlsV4Feature.decodeButtonEvent(response) else { return }
+                guard let event = ReprogControlsV4Feature.decodeButtonEvent(response, featureIndex: lookup.featureIndex)
+                else { return }
                 Task { @MainActor in self?.pressedCIDs = event.pressedCIDs }
             }
             await self.setAllDiverted(true, on: transport, featureIndex: lookup.featureIndex)
@@ -710,21 +732,21 @@ final class DeviceModel: ObservableObject {
         }
     }
 
+    /// Mice and keyboards Optune can talk to, best known first. Models without a registry entry count too.
     var recognizedDevices: [LogitechDevice] {
-        devices.filter { DeviceRegistry.descriptor(for: $0) != nil }
+        DeviceRegistry.configurable(in: devices)
     }
 
     var recognizedCount: Int {
-        Set(recognizedDevices.compactMap { DeviceRegistry.descriptor(for: $0)?.codename }).count
+        recognizedDevices.count
     }
 
     var primaryDevice: LogitechDevice? {
-        recognizedDevices.first(where: { $0.isMXMaster3S }) ?? recognizedDevices.first
+        recognizedDevices.first
     }
 
     var primaryDescriptor: DeviceDescriptor? {
-        guard let primaryDevice else { return nil }
-        return DeviceRegistry.descriptor(for: primaryDevice)
+        primaryDevice.map(DeviceRegistry.resolved(for:))
     }
 
     // MARK: - Telemetry
@@ -793,7 +815,7 @@ final class DeviceModel: ObservableObject {
                 } else if !deviceNickname.isEmpty {
                     resolved = deviceNickname
                 } else {
-                    resolved = DeviceRegistry.descriptor(for: device)?.modelName ?? "Mouse"
+                    resolved = DeviceRegistry.resolved(for: device).modelName
                 }
                 let label = resolved
                 OptuneNotifications.shared.notifyLowBattery(
@@ -883,11 +905,11 @@ final class DeviceModel: ObservableObject {
 
     private static func readBattery(_ transport: HIDPPTransport) async -> DeviceTelemetry.Battery {
         do {
-            let lookup = try await RootFeature.getFeature(on: transport, featureID: UnifiedBatteryFeature.id)
-            guard lookup.isPresent else { return .unavailable("UnifiedBattery (0x1004) not exposed") }
-            let status = try await UnifiedBatteryFeature.getStatus(on: transport, featureIndex: lookup.featureIndex)
+            guard let status = try await BatteryReader.read(on: transport) else {
+                return .unavailable("No battery feature (0x1004, 0x1000)")
+            }
             let charging = [
-                .charging, .chargingNearlyFull, .chargingComplete
+                .charging, .chargingNearlyFull, .chargingComplete, .slowRecharge
             ].contains(status.chargingState)
             return .ok(percent: status.percent, charging: charging, externalPower: status.externalPower)
         } catch HIDPPError.timeout {
@@ -917,7 +939,7 @@ final class DeviceModel: ObservableObject {
     private static func readSmartShift(_ transport: HIDPPTransport) async -> DeviceTelemetry.SmartShift {
         do {
             guard let status = try await SmartShiftFeature.snapshot(on: transport) else {
-                return .unavailable("0x2111 not exposed")
+                return .unavailable("SmartShift (0x2111, 0x2110) not exposed")
             }
             return .ok(
                 enabled: status.smartShiftEnabled,
@@ -957,31 +979,26 @@ final class DeviceModel: ObservableObject {
         do {
             let lookup = try await RootFeature.getFeature(on: transport, featureID: AdjustableDPIFeature.id)
             guard lookup.isPresent else { return }
-            let descriptor = DeviceRegistry.descriptor(for: device)
-            let clamped = DeviceRegistry.clampDPI(value, for: descriptor)
+            let range = try? await AdjustableDPIFeature.getDPIList(on: transport, featureIndex: lookup.featureIndex)
+            let clamped = AdjustableDPIFeature.clamp(value, reported: range, device: device)
             _ = try await AdjustableDPIFeature.setDPI(
                 on: transport,
                 featureIndex: lookup.featureIndex,
                 dpi: clamped
             )
-        } catch {
-            // Surfaced via next telemetry poll's .unavailable fallback.
-        }
+        } catch { OptuneLog.write(.warning, "write", "writeDPI failed: \(error)") }
     }
 
     private static func writeSmartShift(enabled: Bool, threshold: UInt8?, on device: LogitechDevice) async {
         guard let transport = try? HIDPPTransport(matching: device) else { return }
         defer { transport.close() }
         do {
-            let lookup = try await RootFeature.getFeature(on: transport, featureID: SmartShiftFeature.id)
-            guard lookup.isPresent else { return }
-            let target = threshold ?? 25
-            _ = try await SmartShiftFeature.setStatus(
+            guard let endpoint = try await SmartShiftFeature.locate(on: transport) else { return }
+            try await SmartShiftFeature.setStatus(
                 on: transport,
-                featureIndex: lookup.featureIndex,
-                mode: .ratchet,
+                endpoint: endpoint,
                 enabled: enabled,
-                threshold: target
+                threshold: threshold ?? 25
             )
         } catch { OptuneLog.write(.warning, "write", "writeSmartShift failed: \(error)") }
     }
@@ -1018,9 +1035,7 @@ final class DeviceModel: ObservableObject {
                     index: UInt8($0.index),
                     isPaired: $0.isPaired,
                     isCurrent: $0.isCurrent,
-                    name: $0.name.isEmpty
-                        ? "Host \($0.index + 1) (\($0.os.label))"
-                        : "\($0.name) (\($0.os.label))"
+                    name: $0.name.isEmpty ? "Host \($0.index + 1)" : $0.name
                 )
             }
             return .ok(currentHost: current, hosts: mapped)
@@ -1117,13 +1132,7 @@ final class DeviceModel: ObservableObject {
         guard let transport = try? HIDPPTransport(matching: device) else { return }
         defer { transport.close() }
         do {
-            let lookup = try await RootFeature.getFeature(on: transport, featureID: HiResWheelFeature.id)
-            guard lookup.isPresent else { return }
-            _ = try await HiResWheelFeature.setRatchet(
-                on: transport,
-                featureIndex: lookup.featureIndex,
-                engaged: ratchet
-            )
+            try await HiResWheelFeature.setRatchet(on: transport, engaged: ratchet)
         } catch { OptuneLog.write(.warning, "write", "writeWheelRatchet failed: \(error)") }
     }
 

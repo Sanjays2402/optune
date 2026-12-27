@@ -47,22 +47,6 @@ struct SettingsWindow: View {
             case .about:         return "info.circle"
             }
         }
-        var tint: Color {
-            switch self {
-            case .devices:       return .accentColor
-            case .pointer:       return .accentColor
-            case .wheel:         return .teal
-            case .buttons:       return .pink
-            case .hosts:         return .indigo
-            case .profiles:      return .orange
-            case .keyboard:      return .mint
-            case .onboard:       return .purple
-            case .notifications: return .yellow
-            case .general:       return .gray
-            case .updates:       return .blue
-            case .about:         return .accentColor
-            }
-        }
     }
 
     var body: some View {
@@ -105,7 +89,7 @@ struct SettingsWindow: View {
             }
         }
         .frame(minWidth: 880, minHeight: 640)
-        .containerBackground(.thinMaterial, for: .window)
+        .containerBackground(OptuneDesign.Palette.canvas, for: .window)
         .navigationTitle("Optune")
     }
 
@@ -113,18 +97,9 @@ struct SettingsWindow: View {
         VStack(alignment: .leading, spacing: 0) {
             // Brand block
             HStack(spacing: 9) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(.linearGradient(
-                            colors: [Color.accentColor, Color.accentColor.opacity(0.55)],
-                            startPoint: .topLeading, endPoint: .bottomTrailing
-                        ))
-                    MouseMark(height: 12 * 1.2)
-                }
-                .frame(width: 22, height: 22)
-                .shadow(color: Color.accentColor.opacity(0.30), radius: 5, y: 1)
+                BrandTile(size: 22)
                 Text("Optune")
-                    .font(.system(size: 14, weight: .semibold, design: .rounded))
+                    .font(.system(size: 14, weight: .semibold))
                 Spacer()
             }
             .padding(.horizontal, OptuneDesign.Spacing.md)
@@ -149,7 +124,7 @@ struct SettingsWindow: View {
             VStack(alignment: .leading, spacing: 4) {
                 Divider().opacity(0.4)
                 HStack(spacing: 6) {
-                    StatusDot(tone: model.recognizedCount > 0 ? .green : .gray, pulse: model.recognizedCount > 0)
+                    StatusDot(tone: model.recognizedCount > 0 ? .green : .gray)
                     Text(model.recognizedCount > 0
                          ? "\(model.recognizedCount) device\(model.recognizedCount == 1 ? "" : "s") connected"
                          : "No device")
@@ -164,7 +139,7 @@ struct SettingsWindow: View {
                 .padding(.vertical, OptuneDesign.Spacing.sm)
             }
         }
-        .background(.ultraThinMaterial)
+        .background(OptuneDesign.Palette.sidebar)
     }
 }
 
@@ -179,33 +154,23 @@ private struct SidebarItem: View {
         Button(action: action) {
             HStack(spacing: 9) {
                 Image(systemName: pane.symbol)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(isSelected ? .white : .secondary)
-                    .symbolRenderingMode(.hierarchical)
+                    .font(.system(size: 13))
+                    .foregroundStyle(isSelected ? Color.accentColor : .secondary)
                     .frame(width: 18, height: 18)
                 Text(pane.label)
-                    .font(.system(size: 13, weight: isSelected ? .semibold : .medium, design: .rounded))
-                    .foregroundStyle(isSelected ? .white : .primary)
+                    .font(.system(size: 13, weight: isSelected ? .medium : .regular))
                 Spacer()
             }
             .padding(.horizontal, 9)
             .padding(.vertical, 6)
             .background(
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .fill(isSelected
-                          ? AnyShapeStyle(LinearGradient(
-                                colors: [Color.accentColor, Color.accentColor.opacity(0.72)],
-                                startPoint: .top, endPoint: .bottom))
-                          : AnyShapeStyle(hover ? Color.primary.opacity(0.07) : Color.clear))
+                RoundedRectangle(cornerRadius: OptuneDesign.Radius.row, style: .continuous)
+                    .fill(Color.primary.opacity(isSelected ? 0.09 : (hover ? 0.05 : 0)))
             )
-            .overlay(
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .strokeBorder(Color.white.opacity(isSelected ? 0.30 : 0), lineWidth: 0.6)
-            )
-            .shadow(color: Color.accentColor.opacity(isSelected ? 0.35 : 0), radius: 6, y: 2)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
         .onHover { hover = $0 }
         .animation(OptuneDesign.Motion.glide, value: isSelected)
         .animation(OptuneDesign.Motion.glide, value: hover)
@@ -291,7 +256,7 @@ private struct DevicesPane: View {
         VStack(alignment: .leading, spacing: OptuneDesign.Spacing.xl) {
             PageHeader(
                 "Devices",
-                subtitle: "HID++ over Bluetooth Low Energy or Logi Bolt receiver."
+                subtitle: "The Logitech mice and keyboards connected to this Mac."
             ) {
                 Button {
                     model.refresh()
@@ -307,16 +272,12 @@ private struct DevicesPane: View {
             } else {
                 VStack(spacing: OptuneDesign.Spacing.lg) {
                     ForEach(model.recognizedDevices) { device in
-                        if let descriptor = DeviceRegistry.descriptor(for: device) {
-                            DeviceDetailCard(
-                                device: device,
-                                descriptor: descriptor,
-                                telemetry: model.telemetry,
-                                isPrimary: device.id == model.primaryDevice?.id
-                            )
-                        } else {
-                            UnknownDeviceCard(device: device)
-                        }
+                        DeviceDetailCard(
+                            device: device,
+                            descriptor: DeviceRegistry.resolved(for: device),
+                            telemetry: model.telemetry,
+                            isPrimary: device.productID == model.primaryDevice?.productID
+                        )
                     }
                 }
             }
@@ -330,7 +291,7 @@ private struct DevicesPane: View {
                 .foregroundStyle(.tertiary)
                 .symbolRenderingMode(.hierarchical)
             Text("No supported device").font(OptuneDesign.Typography.title2)
-            Text("Pair an MX Master family mouse via Bluetooth, or plug in a Bolt receiver.")
+            Text("Pair a Logitech mouse or keyboard over Bluetooth, or connect it with its cable.")
                 .font(OptuneDesign.Typography.body)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -340,37 +301,7 @@ private struct DevicesPane: View {
         }
         .frame(maxWidth: .infinity)
         .padding(OptuneDesign.Spacing.xxl)
-        .glassCard(tint: .gray)
-    }
-}
-
-/// Fallback card for a Logitech device that doesn't appear in `devices.json`.
-/// Shown only as a defensive guard against `recognizedDevices` drift; the
-/// canonical filter still excludes unknown devices.
-private struct UnknownDeviceCard: View {
-    let device: LogitechDevice
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: OptuneDesign.Spacing.sm) {
-            HStack(spacing: OptuneDesign.Spacing.md) {
-                Image(systemName: "questionmark.diamond")
-                    .font(.system(size: 24, weight: .light))
-                    .foregroundColor(.secondary)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Unknown device")
-                        .font(.headline)
-                    Text("PID 0x\(String(format: "%04X", device.productID)) · \(device.transport ?? "unknown")")
-                        .font(.caption.monospaced())
-                        .foregroundColor(.secondary)
-                }
-                Spacer()
-            }
-            Text("This Logitech device isn't in `devices.json` yet. Open an issue or send a PR adding the entry — see [docs/adding-a-device.md](https://github.com/Sanjays2402/optune/blob/main/docs/adding-a-device.md).")
-                .font(.caption)
-                .foregroundColor(.secondary)
-        }
-        .padding(OptuneDesign.Spacing.lg)
-        .glassCard(tint: .gray)
+        .card()
     }
 }
 
@@ -383,19 +314,18 @@ private struct DeviceDetailCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: OptuneDesign.Spacing.lg) {
             // Hero header
-            HStack(alignment: .top, spacing: OptuneDesign.Spacing.md) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(.linearGradient(
-                            colors: [Color.accentColor.opacity(0.20), Color.accentColor.opacity(0.06)],
-                            startPoint: .topLeading, endPoint: .bottomTrailing
-                        ))
-                    Image(systemName: "computermouse")
-                        .font(.system(size: 26, weight: .light))
-                        .foregroundStyle(.tint)
-                        .symbolRenderingMode(.hierarchical)
+            HStack(alignment: .center, spacing: OptuneDesign.Spacing.lg) {
+                Group {
+                    if MousePhoto.shows(descriptor.modelName) {
+                        MousePhoto()
+                    } else {
+                        Image(systemName: device.usage == 0x06 ? "keyboard" : "computermouse")
+                            .font(.system(size: 30, weight: .light))
+                            .foregroundStyle(.secondary)
+                    }
                 }
-                .frame(width: 50, height: 50)
+                .frame(width: 104, height: 66)
+                .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 8) {
@@ -426,28 +356,28 @@ private struct DeviceDetailCard: View {
             InsetGroup {
                 statRow(
                     symbol: "battery.100",
-                    tint: .green,
+                    tint: .secondary,
                     label: "Battery",
                     trailing: { BatteryStat(state: telemetry.battery) }
                 )
                 GroupDivider()
                 statRow(
                     symbol: "scope",
-                    tint: .accentColor,
+                    tint: .secondary,
                     label: "Pointer",
                     trailing: { DPIStat(state: telemetry.dpi, descriptor: descriptor) }
                 )
                 GroupDivider()
                 statRow(
                     symbol: "wand.and.rays",
-                    tint: .purple,
+                    tint: .secondary,
                     label: "SmartShift",
                     trailing: { SmartShiftStat(state: telemetry.smartShift) }
                 )
                 GroupDivider()
                 statRow(
                     symbol: "rectangle.grid.2x2",
-                    tint: .pink,
+                    tint: .secondary,
                     label: "Buttons",
                     trailing: { ButtonsStat(state: telemetry.buttons) }
                 )
@@ -455,7 +385,7 @@ private struct DeviceDetailCard: View {
                     GroupDivider()
                     statRow(
                         symbol: "barcode",
-                        tint: .gray,
+                        tint: .secondary,
                         label: "Serial",
                         trailing: {
                             Text(serial).font(OptuneDesign.Typography.mono).foregroundStyle(.secondary)
@@ -467,7 +397,7 @@ private struct DeviceDetailCard: View {
             BatteryInsightsCard(device: device)
         }
         .padding(OptuneDesign.Spacing.xl)
-        .glassSurface(cornerRadius: OptuneDesign.Radius.card)
+        .surface(cornerRadius: OptuneDesign.Radius.card)
     }
 
     private var transportLabel: String {
@@ -642,7 +572,7 @@ private struct ReportRateControl: View {
                     .labelsHidden()
                 }
                 .padding(OptuneDesign.Spacing.xl)
-                .glassSurface(cornerRadius: OptuneDesign.Radius.card)
+                .surface(cornerRadius: OptuneDesign.Radius.card)
             }
         }
         .onAppear { model.refreshReportRate() }
@@ -694,7 +624,7 @@ private struct DPIStagesEditor: View {
             .controlSize(.small)
         }
         .padding(OptuneDesign.Spacing.xl)
-        .glassSurface(cornerRadius: OptuneDesign.Radius.card)
+        .surface(cornerRadius: OptuneDesign.Radius.card)
     }
 }
 
@@ -759,7 +689,7 @@ private struct DPIControl: View {
             }
         }
         .padding(OptuneDesign.Spacing.xl)
-        .glassSurface(cornerRadius: OptuneDesign.Radius.card)
+        .surface(cornerRadius: OptuneDesign.Radius.card)
     }
 
     private var bounds: (Int, Int, Int)? {
@@ -839,7 +769,7 @@ private struct SmartShiftControl: View {
             }
         }
         .padding(OptuneDesign.Spacing.xl)
-        .glassSurface(cornerRadius: OptuneDesign.Radius.card)
+        .surface(cornerRadius: OptuneDesign.Radius.card)
     }
 
     private var isEnabled: Bool {
@@ -861,7 +791,7 @@ private struct ButtonsPane: View {
         VStack(alignment: .leading, spacing: OptuneDesign.Spacing.xl) {
             PageHeader(
                 "Buttons",
-                subtitle: "Reprogrammable controls (HID++ 0x1B04). Pick a host action per button — the firmware diverts events to Optune over HID++ and we synthesize the action with CGEvent."
+                subtitle: "Choose what each button does while Optune is running."
             )
 
             // Accessibility nag — only when remap actions exist and the trust
@@ -961,7 +891,7 @@ private struct ButtonsPane: View {
         }
         .frame(maxWidth: .infinity)
         .padding(OptuneDesign.Spacing.xxl)
-        .glassCard(tint: .gray)
+        .card()
     }
 
     private var noDataReason: String {
@@ -979,16 +909,14 @@ private struct ButtonMapCard: View {
     @EnvironmentObject private var model: DeviceModel
     @State private var selected: UInt16?
 
-    private var shape: MouseShape {
-        MouseShape.forModel(model.primaryDescriptor?.modelName ?? "")
-    }
+    private var showsPhoto: Bool { MousePhoto.shows(model.primaryDescriptor?.modelName ?? "") }
 
     /// Standard hotspots for controls this device reports. Some devices expose the
     /// gesture button under a different control ID, so fall back to the alternates.
     private var hotspots: [MouseHotspot] {
         let present = Set(controls.map(\.cid))
         var out: [MouseHotspot] = []
-        for hs in MouseHotspot.layout(for: shape) {
+        for hs in MouseHotspot.standard {
             if present.contains(hs.id) {
                 out.append(hs)
             } else if hs.id == 0xC3, let alt = [UInt16(0xED), 0xD7].first(where: present.contains) {
@@ -1014,8 +942,9 @@ private struct ButtonMapCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: OptuneDesign.Spacing.lg) {
-            MouseMapView(hotspots: hotspots, actions: actions, pressed: model.pressedCIDs, shape: shape, selected: $selected)
-                .frame(height: 340)
+            MouseMapView(hotspots: hotspots, actions: actions, pressed: model.pressedCIDs, showsPhoto: showsPhoto,
+                         selected: $selected)
+                .frame(height: showsPhoto ? 300 : nil)
 
             Label("Press a button on your mouse to find it here. Remaps are paused while this page is open, and left/right click can’t be detected.",
                   systemImage: "dot.radiowaves.left.and.right")
@@ -1025,13 +954,13 @@ private struct ButtonMapCard: View {
             if let cid = selected, let control = controls.first(where: { $0.cid == cid }) {
                 inspector(for: control)
             } else {
-                Text("Select a control on the mouse to change what it does. The drawing is a generic mouse, not your exact model.")
+                Text(showsPhoto ? "Select a control to change what it does. The photo shows an MX Master 3S." : "Select a control to change what it does.")
                     .font(OptuneDesign.Typography.caption)
                     .foregroundStyle(.secondary)
             }
         }
         .padding(OptuneDesign.Spacing.xl)
-        .glassSurface(cornerRadius: OptuneDesign.Radius.card)
+        .surface(cornerRadius: OptuneDesign.Radius.card)
         .onAppear { model.startIdentify() }
         .onDisappear { model.stopIdentify() }
         .onChange(of: model.pressedCIDs) { _, pressed in
@@ -1174,24 +1103,7 @@ private struct AboutPane: View {
         VStack(spacing: OptuneDesign.Spacing.xl) {
             // Hero
             VStack(spacing: OptuneDesign.Spacing.lg) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .fill(.linearGradient(
-                            colors: [Color.accentColor, Color.accentColor.opacity(0.50)],
-                            startPoint: .topLeading, endPoint: .bottomTrailing
-                        ))
-                        .shadow(color: Color.accentColor.opacity(0.45), radius: 20, y: 6)
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .fill(
-                            LinearGradient(
-                                colors: [Color.white.opacity(0.20), Color.clear],
-                                startPoint: .topLeading, endPoint: .bottomTrailing
-                            )
-                        )
-                        .blendMode(.overlay)
-                    MouseMark(height: 44 * 1.2)
-                }
-                .frame(width: 92, height: 92)
+                BrandTile(size: 72)
 
                 VStack(spacing: 6) {
                     Text("Optune").font(OptuneDesign.Typography.display)
@@ -1346,7 +1258,7 @@ private struct AboutPane: View {
                 }
             }
             .padding(OptuneDesign.Spacing.lg)
-            .glassSurface(cornerRadius: OptuneDesign.Radius.group)
+            .surface(cornerRadius: OptuneDesign.Radius.group)
         }
     }
 
@@ -1381,7 +1293,7 @@ private struct NoDeviceState: View {
         }
         .frame(maxWidth: .infinity)
         .padding(OptuneDesign.Spacing.xxl)
-        .glassCard(tint: .gray)
+        .card()
     }
 }
 
@@ -1433,36 +1345,20 @@ struct FlowLayout: Layout {
     }
 }
 
-/// Categorized action menu shared by button rows and gesture directions.
+/// Categorized action picker shared by button rows and gesture directions. A popover rather than a menu,
+/// because a menu cannot hold the search field.
 private struct ActionPicker: View {
     let current: RemapAction
     let onSelect: (RemapAction) -> Void
     @State private var recording = false
+    @State private var open = false
+    @State private var query = ""
+    @FocusState private var searching: Bool
 
-    @ViewBuilder
     var body: some View {
-        Menu {
-            Button("Default (original function)") { onSelect(.none) }
-            Button("Do nothing") { onSelect(.ignore) }
-            Button { recording = true } label: {
-                Label("Custom shortcut…", systemImage: "keyboard")
-            }
-            Divider()
-            // Catalog-driven sections — replaces the old hardcoded list of
-            // 5 keystroke presets / 4 swipes / 3 apps. Each category becomes
-            // a labeled `Section`, each entry becomes a `Button`. Mirrors
-            // Mouser's categorized action picker pattern.
-            ForEach(ActionCatalog.shared.groupedByCategory, id: \.0) { (category, items) in
-                Section(category.rawValue) {
-                    ForEach(items) { entry in
-                        Button {
-                            onSelect(entry.action)
-                        } label: {
-                            Label(entry.label, systemImage: entry.symbol)
-                        }
-                    }
-                }
-            }
+        Button {
+            query = ""
+            open = true
         } label: {
             HStack(spacing: 4) {
                 Text(current.displayName)
@@ -1470,25 +1366,76 @@ private struct ActionPicker: View {
                     .lineLimit(1)
                     .truncationMode(.tail)
                 Image(systemName: "chevron.up.chevron.down")
-                    .font(.system(size: 9, weight: .semibold))
+                    .font(.system(size: 9, weight: .medium))
                     .foregroundStyle(.tertiary)
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 4)
-            .background(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(Color.accentColor.opacity(current == .none ? 0.05 : 0.18))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .strokeBorder(Color.accentColor.opacity(current == .none ? 0.10 : 0.30), lineWidth: 0.5)
-            )
         }
-        .menuStyle(.borderlessButton)
+        .buttonStyle(.ghost)
+        .accessibilityLabel("Action: \(current.displayName)")
         .fixedSize()
+        .popover(isPresented: $open, arrowEdge: .bottom) { panel }
         .sheet(isPresented: $recording) { ShortcutRecorderSheet(onSave: onSelect) }
     }
 
+    private var panel: some View {
+        let hits = ActionCatalog.shared.matching(query)
+        return VStack(alignment: .leading, spacing: 6) {
+            TextField("Search actions", text: $query)
+                .textFieldStyle(.roundedBorder)
+                .focused($searching)
+                .onAppear { searching = true }
+                // Return takes the first match.
+                .onSubmit {
+                    guard !query.isEmpty, let first = hits.first else { return }
+                    open = false
+                    onSelect(first.action)
+                }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 2) {
+                    if query.isEmpty {
+                        choice("Default (original function)", "arrow.uturn.left") { onSelect(.none) }
+                        choice("Do nothing", "nosign") { onSelect(.ignore) }
+                        choice("Custom shortcut…", "keyboard") { recording = true }
+                    }
+                    // Catalog sections: one per category that has a match, in the catalog's order.
+                    ForEach(ActionCatalogEntry.Category.allCases, id: \.self) { category in
+                        let items = hits.filter { $0.category == category }
+                        if !items.isEmpty {
+                            Text(category.rawValue)
+                                .font(OptuneDesign.Typography.section)
+                                .foregroundStyle(.secondary)
+                                .padding(.top, 6)
+                            ForEach(items) { entry in
+                                choice(entry.label, entry.symbol) { onSelect(entry.action) }
+                            }
+                        }
+                    }
+                    if hits.isEmpty && !query.isEmpty {
+                        Text("No matching actions")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .padding(.vertical, 8)
+                    }
+                }
+            }
+            .frame(width: 260, height: 340)
+        }
+        .padding(12)
+    }
+
+    /// One row of the panel. Closes the panel, then does what the row says.
+    private func choice(_ title: String, _ symbol: String, _ action: @escaping () -> Void) -> some View {
+        Button {
+            open = false
+            action()
+        } label: {
+            Label(title, systemImage: symbol)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 3)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
 }
 
 /// About → diagnostic log. Shows the local log in a read-only box with a clear notice that
@@ -1537,7 +1484,7 @@ private struct LocalLogCard: View {
             .controlSize(.small)
         }
         .padding(OptuneDesign.Spacing.xl)
-        .glassSurface(cornerRadius: OptuneDesign.Radius.card)
+        .surface(cornerRadius: OptuneDesign.Radius.card)
         .onAppear { reload() }
     }
 

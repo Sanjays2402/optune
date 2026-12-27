@@ -53,7 +53,7 @@ struct SetupChecklist: View {
                     Spacer()
                 }
             }
-            .glassCard(tint: .orange)
+            .card(tint: .orange)
         }
     }
 

@@ -41,8 +41,7 @@ struct MenuContent: View {
             .padding(.horizontal, OptuneDesign.Spacing.sm)
             .padding(.vertical, OptuneDesign.Spacing.sm)
         }
-        .background(LiquidGlassSurface())
-        .clipShape(RoundedRectangle(cornerRadius: OptuneDesign.Radius.card, style: .continuous))
+        .background(OptuneDesign.Palette.canvas)
     }
 
     private func run(_ action: MenuAction) {
@@ -104,19 +103,10 @@ private struct HeaderCard: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: OptuneDesign.Spacing.md) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(.linearGradient(
-                        colors: [Color.accentColor, Color.accentColor.opacity(0.55)],
-                        startPoint: .topLeading, endPoint: .bottomTrailing
-                    ))
-                MouseMark(height: 17 * 1.2)
-            }
-            .frame(width: 34, height: 34)
-            .shadow(color: Color.accentColor.opacity(0.30), radius: 6, y: 2)
+            BrandTile(size: 32)
 
             VStack(alignment: .leading, spacing: 0) {
-                Text("Optune").font(.system(size: 15, weight: .semibold, design: .rounded))
+                Text("Optune").font(.system(size: 15, weight: .semibold))
                 Text("v\(OptuneCore.Optune.version) · \(model.recognizedCount) device\(model.recognizedCount == 1 ? "" : "s")")
                     .font(OptuneDesign.Typography.caption)
                     .foregroundStyle(.tertiary)
@@ -179,7 +169,7 @@ private struct DeviceCard: View {
 
                 VStack(alignment: .leading, spacing: 1) {
                     Text(descriptor.modelName)
-                        .font(.system(size: 14, weight: .semibold, design: .rounded))
+                        .font(.system(size: 14, weight: .semibold))
                     HStack(spacing: 5) {
                         Text(transportLabel(device))
                             .font(OptuneDesign.Typography.caption)
@@ -202,7 +192,7 @@ private struct DeviceCard: View {
                 ButtonsRow(state: telemetry.buttons, descriptor: descriptor)
             }
         }
-        .glassCard()
+        .card()
     }
 
     private func transportLabel(_ d: LogitechDevice) -> String {
@@ -249,7 +239,7 @@ private struct BatteryRow: View {
         switch state {
         case .ok(let p, let charging, _):
             if charging { return .green }
-            return p < 20 ? .red : .accentColor
+            return p < 20 ? OptuneDesign.Palette.danger : .secondary
         case .unavailable: return .orange
         case .unknown:     return .secondary
         }
@@ -296,8 +286,8 @@ private struct DPIStagesBar: View {
             HStack(spacing: 6) {
                 ForEach(model.dpiStages, id: \.self) { stage in
                     Button { model.applyDPI(stage) } label: {
-                        Text("\(stage)")
-                            .font(.system(size: 11, weight: .medium, design: .rounded))
+                        Text(verbatim: "\(stage)")
+                            .font(.system(size: 11, weight: .medium))
                             .monospacedDigit()
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3)
@@ -323,7 +313,6 @@ private struct DPIRow: View {
     var body: some View {
         FeatureRow(
             symbol: "scope",
-            symbolTint: .accentColor,
             label: "Pointer",
             secondary: secondary
         ) {
@@ -364,7 +353,6 @@ private struct SmartShiftRow: View {
     var body: some View {
         FeatureRow(
             symbol: "wand.and.rays",
-            symbolTint: .purple,
             label: "SmartShift",
             secondary: secondary
         ) {
@@ -404,7 +392,6 @@ private struct ButtonsRow: View {
     var body: some View {
         FeatureRow(
             symbol: "rectangle.grid.2x2",
-            symbolTint: .pink,
             label: "Buttons",
             secondary: secondary
         ) {
@@ -455,7 +442,7 @@ private struct EmptyDeviceCard: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassCard(tint: .gray)
+        .card()
     }
 }
 
@@ -473,7 +460,7 @@ private struct MenuRow: View {
                 .symbolRenderingMode(.hierarchical)
                 .frame(width: 16)
             Text(action.label)
-                .font(.system(size: 13, design: .rounded))
+                .font(.system(size: 13))
                 .foregroundStyle(action.isDestructive ? .red : .primary)
             Spacer()
             if action.keys.count >= 2 {

@@ -29,6 +29,21 @@ mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
 
 cp "$BUILD_DIR/OptuneApp" "$APP_DIR/Contents/MacOS/OptuneApp"
 
+# The command line tool lives next to the app's own program.
+if [[ -x "$BUILD_DIR/optune" ]]; then
+  cp "$BUILD_DIR/optune" "$APP_DIR/Contents/MacOS/optune"
+fi
+
+# devices.json and the mouse photo. The app is not complete without them.
+for target in OptuneCore OptuneUI; do
+  bundle="$BUILD_DIR/optune_$target.bundle"
+  if [[ ! -d "$bundle" ]]; then
+    echo "Missing $bundle" >&2
+    exit 1
+  fi
+  cp -R "$bundle" "$APP_DIR/Contents/Resources/"
+done
+
 # Copy procedural app icon if it exists.
 if [[ -f Resources/AppIcon.icns ]]; then
   cp Resources/AppIcon.icns "$APP_DIR/Contents/Resources/AppIcon.icns"
@@ -46,8 +61,8 @@ cat > "$APP_DIR/Contents/Info.plist" <<PLIST
   <key>CFBundleDisplayName</key><string>Optune</string>
   <key>CFBundleExecutable</key><string>OptuneApp</string>
   <key>CFBundleIdentifier</key><string>com.sanjays2402.optune</string>
-  <key>CFBundleVersion</key><string>0.9.0</string>
-  <key>CFBundleShortVersionString</key><string>0.9.0</string>
+  <key>CFBundleVersion</key><string>0.10.0</string>
+  <key>CFBundleShortVersionString</key><string>0.10.0</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>LSMinimumSystemVersion</key><string>15.0</string>

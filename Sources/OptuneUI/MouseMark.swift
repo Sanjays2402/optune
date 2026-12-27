@@ -8,23 +8,19 @@ public struct MouseMark: View {
 
     public init(height: CGFloat) { self.height = height }
 
-    private let ink = Color(red: 0.10, green: 0.25, blue: 0.65)
+    /// The colours of the app icon.
+    static let tile = Color(red: 0.11, green: 0.12, blue: 0.14)
+    static let wheel = Color(red: 1.00, green: 0.42, blue: 0.20)
 
     public var body: some View {
         let w = height * 0.66
         ZStack(alignment: .top) {
-            Capsule(style: .continuous).fill(Color.white.opacity(0.97))
-            Rectangle()
-                .fill(ink.opacity(0.30))
-                .frame(height: max(1, height * 0.022))
-                .padding(.horizontal, w * 0.05)
-                .offset(y: height * 0.42)
+            Capsule(style: .continuous).fill(Color.white)
             Capsule(style: .continuous)
-                .fill(ink)
-                .frame(width: w * 0.14, height: height * 0.17)
-                .offset(y: height * 0.12)
+                .fill(Self.wheel)
+                .frame(width: w * 0.17, height: height * 0.24)
+                .offset(y: height * 0.16)
         }
         .frame(width: w, height: height)
-        .shadow(color: .black.opacity(0.25), radius: height * 0.08, y: height * 0.03)
     }
 }

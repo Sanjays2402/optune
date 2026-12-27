@@ -38,6 +38,11 @@ jobs:
       - name: Build release binary (universal)
         run: swift build -c release --arch arm64 --arch x86_64
 
+      - name: Draw the app icon
+        run: |
+          swift Scripts/generate_appicon.swift
+          iconutil -c icns Resources/AppIcon.iconset -o Resources/AppIcon.icns
+
       - name: Bundle .app
         run: |
           chmod +x Scripts/bundle-app.sh
@@ -96,7 +101,7 @@ jobs:
             cat <<NOTES
           ## Optune ${{ steps.ver.outputs.tag }}
 
-          Native macOS Logitech utility — HID++ over BLE / Logi Bolt, Liquid Glass UI.
+          Set up your Logitech mouse on a Mac without Logi Options+.
 
           ### Install
 
@@ -106,7 +111,7 @@ jobs:
 
           ### First launch
 
-          The build is **ad-hoc signed** (not notarised). On first launch macOS will block it — right-click Optune.app → **Open** → **Open** to confirm. After that it launches normally.
+          The build is **ad-hoc signed** (not notarised). On first launch macOS will block it — allow it under **System Settings → Privacy & Security → Open Anyway**. After that it launches normally.
 
           Optune needs **Input Monitoring** to talk HID++. Open **System Settings → Privacy & Security → Input Monitoring**, toggle Optune on, then quit and relaunch.
 
@@ -118,7 +123,7 @@ jobs:
           ### Requirements
           - macOS 15 (Sequoia) or newer
           - Apple Silicon or Intel (universal binary)
-          - One Logitech HID++ device (BLE or Logi Bolt receiver)
+          - A Logitech mouse or keyboard connected over Bluetooth or a cable (receivers are not supported yet)
 
           Full changelog: see [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md).
           NOTES

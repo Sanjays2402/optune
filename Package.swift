@@ -27,7 +27,10 @@ let package = Package(
         .target(
             name: "OptuneUI",
             dependencies: ["OptuneCore"],
-            path: "Sources/OptuneUI"
+            path: "Sources/OptuneUI",
+            resources: [
+                .process("Resources"),
+            ]
         ),
         .executableTarget(
             name: "OptuneCLI",

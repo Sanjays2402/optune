@@ -174,25 +174,25 @@ public enum DeviceFriendlyNameFeature {
             // and it returned the unfiltered input as if it had applied.
             _ = try await transport.sendLong(
                 featureIndex: featureIndex,
-                function: 0x2,
+                function: 0x3,
                 params: [0, 0]
             )
             return ""
         }
-        // Function 0x2 = setFriendlyName(offset, name...). Send in 14-char chunks.
+        // Function 0x3 = setFriendlyName(offset, name...). Send in 14-char chunks.
         var offset: UInt8 = 0
         var i = 0
         while i < bytes.count {
             let slice = Array(bytes[i..<min(i + 14, bytes.count)])
             _ = try await transport.sendLong(
                 featureIndex: featureIndex,
-                function: 0x2,
+                function: 0x3,
                 params: [offset] + slice
             )
             i += slice.count
             offset = UInt8(i)
         }
-        // Report what was actually written, not the raw input.
-        return String(bytes: bytes, encoding: .ascii) ?? ""
+        // Report the name the device has now, not the one it was asked to take.
+        return try await getName(on: transport, featureIndex: featureIndex)
     }
 }

@@ -124,8 +124,6 @@ struct HostList: AsyncParsableCommand {
                         "index": h.index,
                         "current": h.isCurrent,
                         "paired": h.isPaired,
-                        "paused": h.isPaused,
-                        "os": h.os.label,
                         "name": h.name
                     ] as [String: Any]
                 }
@@ -136,9 +134,9 @@ struct HostList: AsyncParsableCommand {
         print("\(device.displayName) — \(hosts.count) host slot(s)")
         for h in hosts {
             let marker = h.isCurrent ? "●" : "○"
-            let state = h.isPaired ? (h.isPaused ? "paused" : "paired") : "unpaired"
+            let state = h.isPaired ? "paired" : "empty"
             let display = h.name.isEmpty ? "<no name>" : h.name
-            print(String(format: "  %@ [%d] %@  %@  %@", marker, h.index, h.os.label, display, state))
+            print("  \(marker) [\(h.index)] \(display)  \(state)")
         }
     }
 }
@@ -154,9 +152,6 @@ struct HostSwitch: AsyncParsableCommand {
 
     @Argument(help: "Host slot to activate (0, 1, 2).")
     var slot: Int
-
-    @Flag(help: "Force switch even if the target host has no active connection.")
-    var force: Bool = false
 
     func validate() throws {
         guard (0...2).contains(slot) else {
@@ -175,8 +170,7 @@ struct HostSwitch: AsyncParsableCommand {
         _ = try await ChangeHostFeature.setHost(
             on: transport,
             featureIndex: lookup.featureIndex,
-            host: UInt8(slot),
-            force: force
+            host: UInt8(slot)
         )
         print("\(device.displayName) — switched to host slot \(slot). Device will reconnect on the new host.")
     }
@@ -269,11 +263,9 @@ struct WheelCommand: AsyncParsableCommand {
         guard lookup.isPresent else { throw CLIError.featureMissing("HiResWheel (0x2121)") }
 
         if ratchet || freespin {
-            _ = try await HiResWheelFeature.setRatchet(
-                on: transport,
-                featureIndex: lookup.featureIndex,
-                engaged: ratchet
-            )
+            guard try await HiResWheelFeature.setRatchet(on: transport, engaged: ratchet) else {
+                throw CLIError.featureMissing("SmartShift (0x2111 or 0x2110)")
+            }
         }
         if invert {
             var mode = try await HiResWheelFeature.getMode(on: transport, featureIndex: lookup.featureIndex)
@@ -296,9 +288,7 @@ struct WheelCommand: AsyncParsableCommand {
                 "hiRes": status.mode.contains(.hiRes),
                 "capabilities": [
                     "invertible": status.capabilities.contains(.invertible),
-                    "hasSwitch": status.capabilities.contains(.hasSwitch),
-                    "hasRatchet": status.capabilities.contains(.hasRatchet),
-                    "hasMultiplier": status.capabilities.contains(.hasMultiplier)
+                    "hasRatchet": status.capabilities.contains(.hasRatchet)
                 ]
             ])
             return
@@ -550,7 +540,6 @@ struct ExportCommand: AsyncParsableCommand {
                 [
                     "index": h.index,
                     "current": h.isCurrent,
-                    "os": h.os.label,
                     "name": h.name
                 ] as [String: Any]
             }

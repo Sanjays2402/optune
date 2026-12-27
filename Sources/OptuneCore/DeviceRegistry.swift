@@ -146,7 +146,7 @@ public enum DeviceRegistry {
     public static let mxMaster3S = DeviceDescriptor(
         modelName: "MX Master 3S",
         codename: "mx-master-3s",
-        pids: [0xB034, 0x4082, 0x407B],
+        pids: [0xB034],
         supportsGestures: true,
         dpiMax: 8000
     )
@@ -196,7 +196,7 @@ public enum DeviceRegistry {
     public static let mxAnywhere3 = DeviceDescriptor(
         modelName: "MX Anywhere 3",
         codename: "mx-anywhere-3",
-        pids: [0xB025, 0x406A],
+        pids: [0xB025],
         supportsThumbWheel: false,
         supportsGestures: true,
         dpiMax: 4000
@@ -216,10 +216,13 @@ public enum DeviceRegistry {
         mxVertical, mxAnywhere3S, mxAnywhere3, mxAnywhere2S,
     ]
 
+    /// Whether `devices.json` came along with the program.
+    public static var isBundled: Bool { OptuneResources.url("devices", "json", in: "OptuneCore") != nil }
+
     /// Lazily loaded from the bundled `devices.json`, with the hardcoded
     /// fallbacks above as a safety net.
     public static let all: [DeviceDescriptor] = {
-        guard let url = Bundle.module.url(forResource: "devices", withExtension: "json"),
+        guard let url = OptuneResources.url("devices", "json", in: "OptuneCore"),
               let data = try? Data(contentsOf: url),
               let file = try? JSONDecoder().decode(DeviceRegistryFile.self, from: data),
               file.version == 1
@@ -233,6 +236,45 @@ public enum DeviceRegistry {
     /// Match an enumerated device against the registry.
     public static func descriptor(for device: LogitechDevice) -> DeviceDescriptor? {
         all.first { $0.pids.contains(device.productID) }
+    }
+
+    /// The registry entry, or for a model it does not know yet, one made up from what the device says about
+    /// itself. What it can really do is asked over HID++ either way.
+    public static func resolved(for device: LogitechDevice) -> DeviceDescriptor {
+        descriptor(for: device) ?? DeviceDescriptor(
+            modelName: device.displayName,
+            codename: String(format: "pid-%04x", device.productID),
+            pids: [device.productID]
+        )
+    }
+
+    /// USB receivers. They answer HID++ themselves but have no sensor, wheel or battery.
+    static func isReceiver(_ device: LogitechDevice) -> Bool {
+        (0xC500...0xC5FF).contains(device.productID)
+            || device.productName.localizedCaseInsensitiveContains("receiver")
+    }
+
+    /// Mice and keyboards that can be configured, known models first. One entry per product, however many
+    /// interfaces it has.
+    public static func configurable(in devices: [LogitechDevice]) -> [LogitechDevice] {
+        func rank(_ d: LogitechDevice) -> Int? {
+            if d.isMXMaster3S { return 0 }
+            if descriptor(for: d) != nil { return 1 }
+            if isReceiver(d) { return nil }
+            // Generic desktop page: 2 is a mouse, 6 a keyboard. Over Bluetooth HID++ shares that interface.
+            if d.usagePage == 0x01, d.usage == 0x02 { return 2 }
+            if d.usagePage == 0x01, d.usage == 0x06 { return 3 }
+            return d.speaksHIDPP ? 4 : nil
+        }
+        var best: [Int: (rank: Int, device: LogitechDevice)] = [:]
+        for device in devices {
+            guard let r = rank(device) else { continue }
+            guard let had = best[device.productID] else { best[device.productID] = (r, device); continue }
+            // The interface that speaks HID++ stands for the device, with the better rank of the two.
+            let better = device.speaksHIDPP && !had.device.speaksHIDPP
+            best[device.productID] = (min(r, had.rank), better ? device : had.device)
+        }
+        return best.values.sorted { ($0.rank, $0.device.productID) < ($1.rank, $1.device.productID) }.map(\.device)
     }
 
     /// Clamp a DPI value to the device's hardware range.

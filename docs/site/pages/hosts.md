@@ -50,7 +50,6 @@ If host #2 is *also* this Mac (e.g. you have one pairing over BLE and another ov
 ## CLI
 
 ```bash
-optune hosts                       # list slots
-optune hosts --switch 2            # switch to slot 2
-optune hosts --device "MX Keys S"  # specify which keyboard if you have multiple
+optune host list
+optune host switch 1      # slots count from 0
 ```
