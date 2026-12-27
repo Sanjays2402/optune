@@ -39,3 +39,9 @@ jobs:
         with:
           name: screenshots
           path: shots/*
+  check:
+    runs-on: ${{ inputs.runner }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build everything and test
+        run: swift build 2>&1 | grep -E "error|warning: (var|unused|cap)|Compiling|Build" | tail -60; swift test --parallel 2>&1 | grep -vE "^\[|Compiling" | tail -40; exit ${PIPESTATUS[0]}
