@@ -983,7 +983,7 @@ final class DeviceModel: ObservableObject {
                 enabled: enabled,
                 threshold: target
             )
-        } catch { }
+        } catch { OptuneLog.write(.warning, "write", "writeSmartShift failed: \(error)") }
     }
 
     // MARK: - v0.4 readers
@@ -1124,7 +1124,7 @@ final class DeviceModel: ObservableObject {
                 featureIndex: lookup.featureIndex,
                 engaged: ratchet
             )
-        } catch { }
+        } catch { OptuneLog.write(.warning, "write", "writeWheelRatchet failed: \(error)") }
     }
 
     private static func writeWheelInverted(_ inverted: Bool, on device: LogitechDevice) async {
@@ -1149,7 +1149,7 @@ final class DeviceModel: ObservableObject {
                 featureIndex: lookup.featureIndex,
                 mode: next
             )
-        } catch { }
+        } catch { OptuneLog.write(.warning, "write", "writeWheelInverted failed: \(error)") }
     }
 
     private static func writePointerSpeed(_ multiplier: Double, on device: LogitechDevice) async {
@@ -1163,7 +1163,7 @@ final class DeviceModel: ObservableObject {
                 featureIndex: lookup.featureIndex,
                 multiplier: multiplier
             )
-        } catch { }
+        } catch { OptuneLog.write(.warning, "write", "writePointerSpeed failed: \(error)") }
     }
 
     private static func writeHostSwitch(to index: UInt8, on device: LogitechDevice) async {
@@ -1177,7 +1177,7 @@ final class DeviceModel: ObservableObject {
                 featureIndex: lookup.featureIndex,
                 host: index
             )
-        } catch { }
+        } catch { OptuneLog.write(.warning, "write", "writeHostSwitch failed: \(error)") }
     }
 
     private static func writeNickname(_ name: String, on device: LogitechDevice) async -> String {
@@ -1203,7 +1203,7 @@ final class DeviceModel: ObservableObject {
             let lookup = try await RootFeature.getFeature(on: transport, featureID: ResetFeature.id)
             guard lookup.isPresent else { return }
             try await ResetFeature.reset(on: transport, featureIndex: lookup.featureIndex)
-        } catch { }
+        } catch { OptuneLog.write(.warning, "write", "writeReset failed: \(error)") }
     }
 
     private static func writeBacklight(
@@ -1225,7 +1225,7 @@ final class DeviceModel: ObservableObject {
                 mode: m,
                 level: level
             )
-        } catch { }
+        } catch { OptuneLog.write(.warning, "write", "writeBacklight failed: \(error)") }
     }
 
     private static func writeFnLock(
@@ -1244,7 +1244,7 @@ final class DeviceModel: ObservableObject {
                 host: host,
                 fnLockOn: on
             )
-        } catch { }
+        } catch { OptuneLog.write(.warning, "write", "writeFnLock failed: \(error)") }
     }
 
     private static func writeOnboardMode(
@@ -1262,7 +1262,7 @@ final class DeviceModel: ObservableObject {
                 featureIndex: lookup.featureIndex,
                 mode: m
             )
-        } catch { }
+        } catch { OptuneLog.write(.warning, "write", "writeOnboardMode failed: \(error)") }
     }
 
     private static func writeOnboardActiveProfile(
@@ -1279,7 +1279,7 @@ final class DeviceModel: ObservableObject {
                 featureIndex: lookup.featureIndex,
                 profile: slot
             )
-        } catch { }
+        } catch { OptuneLog.write(.warning, "write", "writeOnboardActiveProfile failed: \(error)") }
     }
 
     /// Read current ThumbWheel state, optionally override `diverted` and/or `inverted`,
@@ -1305,7 +1305,7 @@ final class DeviceModel: ObservableObject {
                 diverted: diverted ?? current.diverted,
                 inverted: inverted ?? current.inverted
             )
-        } catch { }
+        } catch { OptuneLog.write(.warning, "write", "writeThumbWheel failed: \(error)") }
     }
 }
 
