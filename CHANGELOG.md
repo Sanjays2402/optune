@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), version
 
 ## [Unreleased]
 
+## [0.10.1] — 2026-12-27
+
+### Changed
+- New logo and app icon.
+
+### Fixed
+- Long action names on the button map wrap instead of being cut off.
+- The "Verify download" command in the release notes works: the checksum files no longer point into a build folder.
+
 ## [0.10.0] — 2026-12-27
 
 ### Fixed — the released app

@@ -95,7 +95,7 @@ jobs:
             -srcfolder "$STAGE" \
             -ov -format UDZO \
             "$DMG"
-          shasum -a 256 "$DMG" | tee "$DMG.sha256"
+          (cd dist && shasum -a 256 "$(basename "$DMG")" | tee "$(basename "$DMG").sha256")
 
       - name: Upload artifacts (always)
         uses: actions/upload-artifact@v7
