@@ -10,6 +10,10 @@ Optune is licensed under the GNU GPL v3 or later (see [LICENSE](LICENSE)). This 
 
 The Apache-2.0 text is at <https://www.apache.org/licenses/LICENSE-2.0> and ships with the package's source when you build with SwiftPM. Apache-2.0 is compatible with GPL-3.0.
 
+## Photograph
+
+`Sources/OptuneUI/Resources/mx-master-3s.png`, and the screenshots that show it, are adapted from [Logitech MX Master 3S HS09.jpg](https://commons.wikimedia.org/wiki/File:Logitech_MX_Master_3S_HS09.jpg) © Hayden Schiff, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes: scaled down, background and shadow cut away, the logo on the left button painted over. The photographer does not endorse Optune.
+
 ## Apple platform
 
 Optune is built on macOS system frameworks (SwiftUI, AppKit, IOKit, CoreGraphics, UserNotifications, ServiceManagement). These are part of the operating system and are not redistributed. Symbols in the interface come from Apple's **SF Symbols**, used under the SF Symbols licence for in-app interface glyphs only. Optune's app icon, logo and menu bar icon are **original artwork** and do not use SF Symbols.

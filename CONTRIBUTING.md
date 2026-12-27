@@ -28,7 +28,7 @@ To keep the project safe for everyone:
 - **Original work only.** Don't paste in code you didn't write or can't relicense under GPL-3.0-or-later. Don't copy code from other Logitech tools (Solaar, logiops, etc.); read their documentation for behaviour and write your own implementation.
 - **No proprietary material.** No Logitech software, firmware, logos or artwork, and no leaked or confidential specifications. Device information must come from your own device or public sources.
 - **No new network calls or tracking** without prior discussion — Optune's privacy promise is part of the product.
-- **Assets.** Only add images, fonts or icons you made or that have a licence allowing redistribution; say where they came from in the PR. Don't use SF Symbols in logos or icons.
+- **Assets.** No product pictures from Logitech. Only add images, fonts or icons you made or that have a licence allowing redistribution; say where they came from in the PR. Don't use SF Symbols in logos or icons.
 
 ## Conduct
 

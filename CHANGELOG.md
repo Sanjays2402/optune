@@ -5,6 +5,39 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), version
 
 ## [Unreleased]
 
+### Fixed — the released app
+- The app left out its own device list, and ended as soon as it looked for it, which it does when a Logitech device is
+  connected. The list is now packaged, and a missing file no longer ends the program. CI starts the packaged tool to be sure.
+- The `optune` command was documented as part of the app but was not in it.
+
+### Fixed — talking to devices
+Several commands used the wrong function or bit, so they did nothing or read something else. They are now checked by tests
+against the layouts used by the Linux kernel, libratbag, logiops and Solaar.
+- **Button remapping and gestures**: the flags said "do not divert".
+- **SmartShift** on the 3S and 4 read the capabilities instead of the state, and "write" was a read. Changing the threshold
+  no longer touches the torque. The older SmartShift of the MX Master, 2S and 3 is supported too.
+- **Ratchet and free spin** go through SmartShift, the only feature that can switch them. **Scroll direction** used a bit that means nothing.
+- **Hosts**: count, current slot and names were read from the wrong places.
+- **Onboard profiles**: every status check called the function that *sets* the mode.
+- **Keyboard backlight**: mode and level were misread, and a change erased the timeouts.
+- **Errors** a device reports are recognised, instead of running into a timeout one second later.
+- A reply meant for another program that uses the same device could be taken for our own.
+- Buttons work again after the mouse slept, was switched off or came back from another computer.
+- Possible crashes when a connection is closed while a report is still on its way, or cannot be opened at all.
+- With a mouse and a keyboard connected, one could end up with the settings of the other.
+- MX Vertical and MX Master 3 IDs were also listed under the MX Master 3S.
+- Device writes that fail are in the diagnostic log.
+
+### Added
+- **Models Optune does not know yet** work, with whatever they report about themselves. DPI goes as far as the sensor does.
+- **Battery of older mice** (feature 0x1000).
+- **Search** in the list of button actions.
+
+### Changed
+- **New look**: solid surfaces, one accent, separately tuned light and dark. The Buttons page shows a photograph of the mouse.
+  See `DESIGN.md`.
+- New app icon.
+
 ### Added — Local diagnostic log
 - Optune keeps a diagnostic log **only on this Mac** (`~/Library/Logs/Optune/`), redacted for serial numbers, nicknames and the home folder path. It is never uploaded.
 - Settings → About shows the recent log in a read-only box with the notice "saved on this Mac only", plus Refresh, Show in Finder and Clear buttons.

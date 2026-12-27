@@ -1,120 +1,93 @@
 <div align="center">
 
+<img src="Resources/AppIcon.iconset/icon_128x128@2x.png" width="96" alt="">
+
 # Optune
 
-**The open-source Logitech Options+ replacement for macOS.**
+**Set up your Logitech mouse on a Mac without Logi Options+.**
 
-Native Swift 6 · SwiftUI · no accounts, no telemetry, no background daemons.
-
-<sub>Independent project — not affiliated with or endorsed by Logitech or Apple.</sub>
+A native menu bar app and a command line tool. No account, no telemetry, no background service.
 
 [![CI](https://github.com/Sanjays2402/optune/actions/workflows/ci.yml/badge.svg)](https://github.com/Sanjays2402/optune/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/Sanjays2402/optune)](https://github.com/Sanjays2402/optune/releases/latest)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
 ![macOS 15+](https://img.shields.io/badge/macOS-15%2B-lightgrey)
 
-[**Download for macOS →**](https://github.com/Sanjays2402/optune/releases/latest) · [Install with Homebrew](#install) · [CLI](#cli) · [Changelog](CHANGELOG.md)
+[**Download**](https://github.com/Sanjays2402/optune/releases/latest) · [Install](#install) · [Command line](#command-line) · [Devices](#devices) · [Changelog](CHANGELOG.md)
 
-<br>
-
-<a href="https://github.com/Sanjays2402/optune/releases/latest">
-  <img src="docs/screenshots/hero-light.png" alt="Optune menu bar app and settings on macOS" width="860">
-</a>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/hero-dark.png">
+  <img src="docs/screenshots/hero-light.png" alt="The Optune menu next to its Devices page, with battery, DPI and SmartShift of an MX Master 3S" width="900">
+</picture>
 
 </div>
 
-<br>
+## What it does
 
-Optune configures Logitech MX mice and keyboards over HID++ — battery, DPI, SmartShift, button remapping, gestures, multi-host switching and keyboard backlight. It ships as one menu bar app plus an `optune` command-line tool, both built on IOKit HIDManager (no kernel extensions).
-
-```sh
-brew tap sanjays2402/optune
-brew install --cask optune
-```
-
-## Highlights
-
-| | |
-|---|---|
-| 🔋 **Battery insights** | 14 days of history, drain rate, time-remaining estimate, charge count, and a per-device low-battery alert. |
-| 🎯 **DPI stages** | Save up to six DPI stages, switch from the menu bar in one click, or cycle with <kbd>⌃</kbd><kbd>⌥</kbd><kbd>D</kbd> from anywhere. |
-| 🖐 **Gesture button** | Hold the thumb button and swipe up, down, left or right — each direction runs its own action. |
-| 🧭 **Button remapping** | Click a control on an illustrated mouse — or just press the button on your real mouse to find it — and rebind it to any shortcut you record, media keys, mouse clicks, Mission Control, apps, or shell commands. |
-| 🪟 **Per-app profiles** | DPI, SmartShift and wheel settings follow the app you're using. |
-| 🔀 **Multi-host** | See paired hosts and switch Easy-Switch slots — or press <kbd>⌃</kbd><kbd>⌥</kbd><kbd>1–3</kbd>. |
-| ⚡ **Automation** | Opt-in `optune://` links for Shortcuts and scripts, a polling-rate picker, and automatic settings backup. |
-| ⌨️ **Keyboard** | Backlight control and Fn-lock. |
-| ✨ **Liquid Glass UI** | Layered glass surfaces and an ambient backdrop; native Liquid Glass on macOS 26. |
-
-## Screenshots
+- **Buttons.** Give any button a shortcut, a media key, a mouse click, Mission Control, an app or a shell command. Press a button on the mouse to find it on the page.
+- **Gestures.** Hold the thumb button and swipe: four directions, four actions.
+- **Pointer.** Set the DPI, keep up to six stages and step through them from the menu bar or with <kbd>⌃</kbd><kbd>⌥</kbd><kbd>D</kbd>.
+- **Wheel.** SmartShift and its threshold, ratchet or free spin, scroll direction, thumb wheel.
+- **Battery.** Two weeks of history, time left, and an alert at a level you choose per device.
+- **Per-app profiles.** Pointer and wheel settings follow the app in front, and go back when you leave it.
+- **Easy-Switch.** See which computers the device is paired with and move it to another one.
+- **Automation.** `optune://` links for Shortcuts, JSON from the command line, automatic settings backup.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/menu-dark.png" alt="Menu bar dropdown with live battery, DPI stage chips and SmartShift"></td>
-    <td width="50%"><img src="docs/screenshots/pointer-light.png" alt="Pointer settings with sensitivity slider, DPI stages and SmartShift (light mode)"></td>
-  </tr>
-  <tr>
-    <td align="center"><sub><b>Menu bar</b> — live telemetry and one-click DPI stages</sub></td>
-    <td align="center"><sub><b>Pointer</b> — sensitivity, saved stages, hotkey, SmartShift</sub></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/battery-dark.png" alt="Device page with battery trend chart and drain estimates"></td>
-    <td width="50%"><img src="docs/screenshots/buttons-dark.png" alt="Buttons page with gesture swipe actions"></td>
-  </tr>
-  <tr>
-    <td align="center"><sub><b>Battery</b> — trend, drain rate and time remaining</sub></td>
-    <td align="center"><sub><b>Buttons</b> — click a control on the mouse, pick its action</sub></td>
+    <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/buttons-dark.png"><img src="docs/screenshots/buttons-light.png" alt="Buttons page: a photo of the mouse with a callout for each control"></picture></td>
+    <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/pointer-dark.png"><img src="docs/screenshots/pointer-light.png" alt="Pointer page: sensitivity, DPI stages and SmartShift"></picture></td>
   </tr>
 </table>
 
-## Install
+<sub>The pictures are rendered from the app's own components with sample data.</sub>
 
-**Homebrew (recommended)**
+## Install
 
 ```sh
 brew tap sanjays2402/optune
 brew install --cask optune
 ```
 
-**Manual** — download the DMG from [Releases](https://github.com/Sanjays2402/optune/releases/latest) and drag **Optune.app** to `/Applications`. The build is ad-hoc signed, so the first launch needs right-click → **Open** to get past Gatekeeper.
+Or download the DMG from [Releases](https://github.com/Sanjays2402/optune/releases/latest) and drag **Optune** to Applications. The app is not notarised, so macOS blocks the first launch: allow it under **System Settings → Privacy & Security → Open Anyway**.
 
-### Requirements
+You need macOS 15 or later. Optune asks for two permissions when it first needs them:
 
-- macOS 15 or later (macOS 26 adds native Liquid Glass surfaces).
-- **Input Monitoring** permission to talk HID++ to your device, and **Accessibility** permission for remap actions that synthesize keystrokes. Optune asks for each the first time it needs it.
+| Permission | What for |
+|---|---|
+| Input Monitoring | Talking to the device at all |
+| Accessibility | Buttons that press keys or click |
 
-## Features in depth
+## Devices
 
-### Battery insights
-Optune samples your battery in the background and keeps 14 days of history. From the current discharge it estimates the **drain rate** and **time remaining**, and shows when you last charged and how many charge sessions you've had. Pick a 24 h / 7 d / 14 d window for the trend chart, and set a **per-device alert threshold** that overrides the app-wide default.
+Optune asks a device what it can do instead of relying on a list, so a mouse or keyboard that speaks HID++ 2.0 over **Bluetooth or a cable** should work, including models newer than the app. These are known by name:
 
-### DPI stages
-Define the DPI values you actually use. Stages snap to what your device accepts. They appear as chips in the menu bar, drive the **Cycle DPI Presets** button action, and can be stepped through with the optional global hotkey <kbd>⌃</kbd><kbd>⌥</kbd><kbd>D</kbd> (no extra permission required).
+MX Master, 2S, 3, 3S and 4 · MX Anywhere 2S, 3 and 3S · MX Vertical
 
-### Gestures
-Gesture-capable controls (the MX Master thumb button and friends) support **hold-and-swipe**. Assign an action to each of the four directions in **Buttons**; a plain press still fires the button's own action.
+**Not supported yet:** devices connected through a Logi Bolt or Unifying receiver. Use Bluetooth instead.
 
-### Buttons & actions
-A categorized action picker covers keystrokes, media keys, system shortcuts (Mission Control, App Exposé, Show Desktop, Launchpad), mouse clicks, opening an app, running a shell command, and device modes (cycle DPI, toggle SmartShift, switch scroll mode).
+Something missing or wrong? Run `optune devices --json --all` and [open an issue](https://github.com/Sanjays2402/optune/issues/new/choose) with the output.
 
-## CLI
+## Command line
+
+The tool is inside the app. Link it once:
 
 ```sh
-$ optune battery
-MX Master 3S — 78%, discharging (Bluetooth)
-
-$ optune dpi 6400
-MX Master 3S — applied 6400 dpi
-
-$ optune smartshift --off
-MX Master 3S — SmartShift disabled
+sudo ln -sf /Applications/Optune.app/Contents/MacOS/optune /usr/local/bin/optune
 ```
 
-`devices`, `doctor` (discovery & diagnostics) · `battery`, `fw` (status) · `dpi`, `speed`, `smartshift`, `wheel`, `thumbwheel` (pointer & scroll) · `buttons`, `name`, `host` (multi-host), `profile` (onboard), `reset` (device) · `monitor`, `export` (data). Run `optune <command> --help` for flags; most commands accept `--json` for scripting.
+```sh
+optune doctor                              # what is connected, and does it answer
+optune battery
+optune dpi --value 1600
+optune smartshift --enable --threshold 20
+optune wheel --freespin
+optune host switch 1                       # slots count from 0
+```
 
-## Build from source
+Most commands take `--json`. All of them are in the [CLI reference](docs/site/pages/cli.md).
 
-Requires macOS 15+ and Swift 6.0+ (Xcode 26 for native Liquid Glass).
+## Build it
 
 ```sh
 git clone https://github.com/Sanjays2402/optune.git
@@ -124,19 +97,13 @@ swift test
 bash Scripts/bundle-app.sh release   # → .build/OptuneApp.app
 ```
 
-Regenerate the README screenshots with the **Screenshots** workflow (`.github/workflows/screenshots.yml`), or locally with `bash Scripts/bundle-showcase.sh` and `OptuneShowcase --scene hero --dark --out hero.png`.
-
-## Architecture
-
-One `Package.swift`, five products sharing a common core:
-
-- `OptuneCore` — IOKit HID, HID++ transport, features, battery & gesture logic, device registry
-- `OptuneUI` — shared glass design system
-- `OptuneCLI` — the `optune` command
-- `OptuneApp` — SwiftUI menu bar app and settings
-- `OptuneShowcase` — screenshot/marketing renderer (not the production app)
-
-A HID++ feature added to `OptuneCore` is available in every surface.
+| Target | What it is |
+|---|---|
+| `OptuneCore` | HID++ transport and features, device registry, battery and gesture logic |
+| `OptuneUI` | Colours, type and shared views; the rules are in [DESIGN.md](DESIGN.md) |
+| `OptuneApp` | The menu bar app |
+| `OptuneCLI` | The `optune` command |
+| `OptuneShowcase` | Renders the pictures above (**Screenshots** workflow) |
 
 ## Contributing
 
@@ -161,6 +128,7 @@ GPL-3.0-or-later — see [LICENSE](LICENSE).
 
 ## Content, Assets & Fair Use
 
+- **Mouse photo.** MX Master 3S by [Hayden Schiff](https://commons.wikimedia.org/wiki/File:Logitech_MX_Master_3S_HS09.jpg), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); background and logo removed.
 - **Original work.** Unless noted otherwise (including below), the code, text, design, and images in this repository were created by the author.
 - **Libraries, fonts, and icons.** Third-party libraries, fonts (for example Google Fonts), and icon sets belong to their creators and are used under their own licenses; see the dependency manifests and each source for terms.
 - **Logos, brands, and screenshots.** Third-party names, logos, and screenshots appear only to identify or describe their products (nominative use). They remain the property of their owners and do not imply affiliation or endorsement.
