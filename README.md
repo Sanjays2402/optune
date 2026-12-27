@@ -36,7 +36,7 @@ A native menu bar app and a command line tool. No account, no telemetry, no back
 <table>
   <tr>
     <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/buttons-dark.png"><img src="docs/screenshots/buttons-light.png" alt="Buttons page: a photo of the mouse with a callout for each control"></picture></td>
-    <td width="50%"><picture><img src="docs/screenshots/pointer-light.png" alt="Pointer page: sensitivity, DPI stages and SmartShift"></picture></td>
+    <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/pointer-dark.png"><img src="docs/screenshots/pointer-light.png" alt="Pointer page: sensitivity, DPI stages and SmartShift"></picture></td>
   </tr>
 </table>
 
