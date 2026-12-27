@@ -220,7 +220,7 @@ public struct BrandTile: View {
     public init(size: CGFloat) { self.size = size }
 
     public var body: some View {
-        MouseMark(height: size * 0.62)
+        MouseMark(height: size * 0.786)
             .frame(width: size, height: size)
             .background(RoundedRectangle(cornerRadius: size * 0.24, style: .continuous).fill(MouseMark.tile))
     }

@@ -1,6 +1,6 @@
 #!/usr/bin/env swift
 // scripts/generate_appicon.swift
-// Draws the Optune app icon: a white mouse with an orange wheel on graphite, inset on
+// Draws the Optune app icon: the "O" as a white mouse with its wheel, on orange, inset on
 // Apple's icon grid, in the ten files of an .iconset.
 
 import AppKit
@@ -44,19 +44,14 @@ func renderIcon(size px: Int) -> NSBitmapImageRep {
     }
 
     // Tile: 824 of 1024, as the system's own icons.
-    gradient(box(100, 100, 824, 824, 186), 0x34373E, 0x17181B)
-    // Mouse (original artwork, not an SF Symbol).
-    let body = box(352, 252, 320, 520, 160)
-    ctx.saveGState()
-    ctx.setShadow(offset: CGSize(width: 0, height: -18 * s), blur: 40 * s, color: rgb(0x000000, 0.45))
-    ctx.addPath(body)
+    gradient(box(100, 100, 824, 824, 186), 0xFF7A3D, 0xF0521A)
+    // The "O" drawn as a mouse with its wheel (original artwork, not an SF Symbol).
+    ctx.setStrokeColor(rgb(0xFFFFFF))
+    ctx.setLineWidth(88 * s)
+    ctx.addPath(box(342, 232, 340, 560, 170))
+    ctx.strokePath()
+    ctx.addPath(box(468, 514, 88, 170, 44))
     ctx.setFillColor(rgb(0xFFFFFF))
-    ctx.fillPath()
-    ctx.restoreGState()
-    gradient(body, 0xFFFFFF, 0xDFE1E6)
-    // Wheel.
-    ctx.addPath(box(484, 560, 56, 126, 28))
-    ctx.setFillColor(rgb(0xFF6B33))
     ctx.fillPath()
     return rep
 }

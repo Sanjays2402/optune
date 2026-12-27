@@ -124,7 +124,9 @@ public struct MouseMapView: View {
         return Button { selected = selected == hs.id ? nil : hs.id } label: {
             VStack(alignment: alignment, spacing: 1) {
                 Text(hs.name).font(OptuneDesign.Typography.caption).foregroundStyle(.secondary)
-                Text(action).font(OptuneDesign.Typography.value).lineLimit(1).truncationMode(.tail)
+                Text(action).font(OptuneDesign.Typography.value).lineLimit(2).truncationMode(.tail)
+                    .multilineTextAlignment(alignment == .trailing ? .trailing : .leading)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
