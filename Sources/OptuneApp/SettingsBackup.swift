@@ -149,7 +149,7 @@ struct BackupSection: View {
                     title: "Automatic backup",
                     subtitle: "Keeps a copy of your settings in a folder you choose — iCloud Drive, a Git repo, anywhere. Includes device serial numbers and any shell-command remaps."
                 ) {
-                    tile("externaldrive.badge.icloud", .blue)
+                    tile("externaldrive.badge.icloud", .secondary)
                 } trailing: {
                     Toggle("", isOn: Binding(
                         get: { backup.enabled },
@@ -163,7 +163,7 @@ struct BackupSection: View {
                     title: backup.folderPath.map { ($0 as NSString).abbreviatingWithTildeInPath } ?? "No folder chosen",
                     subtitle: status
                 ) {
-                    tile("folder", .gray)
+                    tile("folder", .secondary)
                 } trailing: {
                     HStack(spacing: 6) {
                         Button("Choose…") { backup.chooseFolder() }

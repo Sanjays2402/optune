@@ -414,7 +414,7 @@ struct KeyboardPane: View {
                                 title: "Brightness",
                                 subtitle: "Level 0 = off. Top of range varies by model (typically 7)."
                             ) {
-                                iconBlock("dial.high", tint: .orange)
+                                iconBlock("dial.high", tint: .secondary)
                             } trailing: {
                                 HStack(spacing: 8) {
                                     Slider(value: $blLevel, in: 0...Double(blMax), step: 1, onEditingChanged: { editing in
@@ -561,7 +561,7 @@ struct OnboardPane: View {
                         title: "Current state",
                         subtitle: onboardStatusSubtitle
                     ) {
-                        iconBlock("dot.radiowaves.left.and.right", tint: .green)
+                        iconBlock("dot.radiowaves.left.and.right", tint: .secondary)
                     } trailing: {
                         EmptyView()
                     }
@@ -621,7 +621,7 @@ struct NotificationsPane: View {
                         title: "Low-battery alerts",
                         subtitle: "Fires once per drain cycle when a device drops below the threshold."
                     ) {
-                        iconBlock("battery.25", tint: .red)
+                        iconBlock("battery.25", tint: .secondary)
                     } trailing: {
                         Toggle("", isOn: $lowBattery)
                             .toggleStyle(.switch)
@@ -638,7 +638,7 @@ struct NotificationsPane: View {
                             title: "Threshold",
                             subtitle: "Alert when battery falls below this percentage."
                         ) {
-                            iconBlock("gauge.with.dots.needle.bottom.50percent", tint: .orange)
+                            iconBlock("gauge.with.dots.needle.bottom.50percent", tint: .secondary)
                         } trailing: {
                             HStack(spacing: 8) {
                                 Slider(value: $threshold, in: 5...50, step: 5,
@@ -667,7 +667,7 @@ struct NotificationsPane: View {
                         title: "Connection changes",
                         subtitle: "Alert when a device reconnects after a wireless dropout."
                     ) {
-                        iconBlock("wave.3.right", tint: .green)
+                        iconBlock("wave.3.right", tint: .secondary)
                     } trailing: {
                         Toggle("", isOn: $connectionAlerts)
                             .toggleStyle(.switch)
@@ -702,7 +702,7 @@ struct NotificationsPane: View {
                         title: "Open System Settings",
                         subtitle: "Configure delivery, sound, and Focus filters per category."
                     ) {
-                        iconBlock("gear", tint: .gray)
+                        iconBlock("gear", tint: .secondary)
                     } trailing: {
                         Button("Open…") {
                             if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension") {
@@ -780,7 +780,7 @@ struct UpdatesPane: View {
                         title: "Automatic checks",
                         subtitle: "Background check daily on launch."
                     ) {
-                        iconBlock("clock.arrow.circlepath", tint: .blue)
+                        iconBlock("clock.arrow.circlepath", tint: .secondary)
                     } trailing: {
                         Toggle("", isOn: $auto)
                             .toggleStyle(.switch)

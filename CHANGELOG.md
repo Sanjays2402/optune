@@ -5,6 +5,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), version
 
 ## [Unreleased]
 
+## [0.10.0] — 2026-12-27
+
 ### Fixed — the released app
 - The app left out its own device list, and ended as soon as it looked for it, which it does when a Logitech device is
   connected. The list is now packaged, and a missing file no longer ends the program. CI starts the packaged tool to be sure.
