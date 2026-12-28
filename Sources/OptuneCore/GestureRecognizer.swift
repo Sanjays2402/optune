@@ -15,6 +15,21 @@ public struct GestureRecognizer: Sendable {
         case swipe(GestureDirection)
     }
 
+    /// How far the mouse has to move for a swipe.
+    public enum SwipeDistance: String, Codable, CaseIterable, Sendable {
+        case short, normal, long
+
+        public var threshold: Int {
+            switch self {
+            case .short: return 25
+            case .normal: return 50
+            case .long: return 100
+            }
+        }
+
+        public var label: String { rawValue.capitalized }
+    }
+
     /// Minimum accumulated travel (device units) before a drag counts as a swipe.
     public let threshold: Int
     private var dx = 0

@@ -40,21 +40,3 @@ public enum WirelessStatusFeature {
         return Status(needsReconfig: needs, reconnectionType: recon, reason: reason)
     }
 }
-
-/// HID++ 2.0 Feature `0x0020` — Reset / Configuration Reset.
-///
-/// Single function: `reset` clears all customizations and reverts to factory
-/// defaults. The CLI gates this behind `--force` and the GUI behind a confirm
-/// sheet because it nukes button assignments, DPI presets, and the friendly
-/// name in one go.
-public enum ResetFeature {
-    public static let id: UInt16 = 0x0020
-
-    public static func reset(
-        on transport: HIDPPTransport,
-        featureIndex: UInt8
-    ) async throws {
-        // function 0x0 — resetConfiguration. No params, no response payload.
-        _ = try await transport.sendLong(featureIndex: featureIndex, function: 0x0)
-    }
-}

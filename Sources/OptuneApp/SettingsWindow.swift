@@ -305,6 +305,32 @@ private struct DevicesPane: View {
     }
 }
 
+private struct SwipeDistanceRow: View {
+    @State private var distance = SettingsStore.shared.app.swipeDistance
+
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Swipe distance").font(OptuneDesign.Typography.body)
+                Text("How far to move while holding the gesture button.")
+                    .font(OptuneDesign.Typography.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Picker("Swipe distance", selection: $distance) {
+                ForEach(GestureRecognizer.SwipeDistance.allCases, id: \.self) { Text($0.label).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(width: 200)
+        }
+        .card()
+        .onChange(of: distance) { _, new in
+            SettingsStore.shared.updateApp { $0.swipeDistance = new }
+        }
+    }
+}
+
 private struct DeviceDetailCard: View {
     let device: LogitechDevice
     let descriptor: DeviceDescriptor
@@ -813,6 +839,10 @@ private struct ButtonsPane: View {
                         if idx > 0 { GroupDivider() }
                         ButtonRow(control: control)
                     }
+                }
+
+                if controls.contains(where: { $0.isReprogrammable && ReprogControlsV4Feature.gestureCIDs.contains($0.cid) }) {
+                    SwipeDistanceRow()
                 }
             } else {
                 emptyState

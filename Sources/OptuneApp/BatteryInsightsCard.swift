@@ -1,4 +1,6 @@
+import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 import OptuneCore
 import OptuneUI
 
@@ -36,6 +38,11 @@ struct BatteryInsightsCard: View {
                     .font(OptuneDesign.Typography.caption)
                     .foregroundStyle(.secondary)
                 Spacer()
+                Button("Export…") { export(all) }
+                    .buttonStyle(.ghost)
+                    .controlSize(.small)
+                    .disabled(all.isEmpty)
+                    .help("Save the battery history as a CSV file")
                 Picker("", selection: $range) {
                     ForEach(Range.allCases) { Text($0.rawValue).tag($0) }
                 }
@@ -87,6 +94,19 @@ struct BatteryInsightsCard: View {
             guard !loaded else { return }
             thresholdDraft = Double(SettingsStore.shared.lowBatteryThreshold(for: device))
             loaded = true
+        }
+    }
+
+    private func export(_ samples: [BatterySample]) {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.commaSeparatedText]
+        panel.nameFieldStringValue = "optune-battery.csv"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try BatteryCSV.make(samples).write(to: url, atomically: true, encoding: .utf8)
+        } catch {
+            OptuneLog.write(.warning, "battery", "export failed: \(error)")
+            NSAlert(error: error).runModal()
         }
     }
 

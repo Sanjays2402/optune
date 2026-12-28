@@ -228,6 +228,7 @@ final class RemapEngine {
         for cid in rising {
             if gestures[cid] != nil {
                 activeGestureCID = cid
+                recognizer = GestureRecognizer(threshold: SettingsStore.shared.app.swipeDistance.threshold)
                 recognizer.begin()
                 continue
             }

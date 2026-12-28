@@ -345,37 +345,6 @@ struct SpeedCommand: AsyncParsableCommand {
     }
 }
 
-// MARK: - reset
-
-struct ResetCommand: AsyncParsableCommand {
-    static let configuration = CommandConfiguration(
-        commandName: "reset",
-        abstract: "Factory-reset the device (HID++ feature 0x0020). Destructive — requires --force."
-    )
-
-    @Option(name: .shortAndLong, help: "Specific PID to reset (hex).")
-    var pid: String?
-
-    @Flag(help: "Confirm. Without this, the command refuses to run.")
-    var force: Bool = false
-
-    func run() async throws {
-        guard force else {
-            FileHandle.standardError.write(Data("error: factory reset clears DPI presets, button assignments, and the friendly name. Pass --force to confirm.\n".utf8))
-            throw ExitCode.failure
-        }
-        let device = try CLISupport.resolveDevice(pid: pid)
-        let transport = try CLISupport.openTransport(for: device)
-        defer { transport.close() }
-
-        let lookup = try await RootFeature.getFeature(on: transport, featureID: ResetFeature.id)
-        guard lookup.isPresent else { throw CLIError.featureMissing("Reset (0x0020)") }
-
-        try await ResetFeature.reset(on: transport, featureIndex: lookup.featureIndex)
-        print("\(device.displayName) — factory reset issued.")
-    }
-}
-
 // MARK: - monitor
 
 struct MonitorCommand: AsyncParsableCommand {

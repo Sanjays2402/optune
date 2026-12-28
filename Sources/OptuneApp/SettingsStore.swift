@@ -112,6 +112,8 @@ struct OptuneAppSettings: Codable, Equatable {
     /// Automatic settings backup to a user-chosen folder.
     var backupEnabled: Bool = false
     var backupFolderPath: String?
+    /// How far a gesture-button swipe has to go.
+    var swipeDistance: GestureRecognizer.SwipeDistance = .normal
 
     init() {}
 
@@ -120,7 +122,7 @@ struct OptuneAppSettings: Codable, Equatable {
         case connectionNotificationsEnabled, hostSwitchNotificationsEnabled
         case launchAtLogin, autoApplyOnReconnect
         case appProfilesEnabled, appProfiles, autoUpdateEnabled, welcomeCompleted, dpiHotkeyEnabled
-        case hostHotkeysEnabled, urlSchemeEnabled, backupEnabled, backupFolderPath
+        case hostHotkeysEnabled, urlSchemeEnabled, backupEnabled, backupFolderPath, swipeDistance
     }
 
     init(from decoder: Decoder) throws {
@@ -140,6 +142,7 @@ struct OptuneAppSettings: Codable, Equatable {
         urlSchemeEnabled                 = (try? c.decodeIfPresent(Bool.self,   forKey: .urlSchemeEnabled))                 ?? false
         backupEnabled                    = (try? c.decodeIfPresent(Bool.self,   forKey: .backupEnabled))                    ?? false
         backupFolderPath                 = try? c.decodeIfPresent(String.self,  forKey: .backupFolderPath)
+        swipeDistance                    = (try? c.decodeIfPresent(GestureRecognizer.SwipeDistance.self, forKey: .swipeDistance)) ?? .normal
     }
 }
 

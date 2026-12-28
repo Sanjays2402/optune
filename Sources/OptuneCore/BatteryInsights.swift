@@ -156,3 +156,13 @@ public struct BatteryInsights: Equatable, Sendable {
         return "~\(max(1, Int((hours * 60).rounded()))) min"
     }
 }
+
+/// Battery history as a spreadsheet can read it.
+public enum BatteryCSV {
+    public static func make(_ samples: [BatterySample]) -> String {
+        let format = ISO8601DateFormatter()
+        let rows = samples.sorted { $0.timestamp < $1.timestamp }
+            .map { "\(format.string(from: $0.timestamp)),\($0.percent),\($0.charging ? "yes" : "no")" }
+        return (["time,percent,charging"] + rows).joined(separator: "\n") + "\n"
+    }
+}

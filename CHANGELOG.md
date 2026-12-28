@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), version
 
 ## [Unreleased]
 
+## [0.11.0] — 2026-12-27
+
+### Added
+- **More button actions:** lock screen, three kinds of screenshot, emoji, zoom, Escape, Return, minimize, hide and quit.
+- **Swipe distance:** choose how far a gesture-button swipe has to go (Buttons page).
+- **Battery history export** as a CSV file (Devices page).
+
+### Removed
+- **Factory reset**, in the app and as `optune reset`. It never reset anything: the command it sent only reads a value.
+
 ## [0.10.1] — 2026-12-27
 
 ### Changed

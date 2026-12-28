@@ -486,18 +486,6 @@ final class DeviceModel: ObservableObject {
         }
     }
 
-    /// Factory-reset the primary device (0x0020). Caller is responsible for confirmation.
-    func factoryReset() {
-        Task { [weak self] in
-            guard let self else { return }
-            guard let device = self.primaryDevice else { return }
-            await Self.writeReset(on: device)
-            try? await Task.sleep(nanoseconds: 1_500_000_000)
-            self.refresh()
-            await self.pollTelemetry()
-        }
-    }
-
     /// Toggle keyboard backlight (0x1982). Mode: 0=off, 1=auto, 2=manual.
     func setBacklight(enabled: Bool, mode: UInt8, level: UInt8) {
         Task { [weak self] in
@@ -1203,16 +1191,6 @@ final class DeviceModel: ObservableObject {
         } catch {
             return name
         }
-    }
-
-    private static func writeReset(on device: LogitechDevice) async {
-        guard let transport = try? HIDPPTransport(matching: device) else { return }
-        defer { transport.close() }
-        do {
-            let lookup = try await RootFeature.getFeature(on: transport, featureID: ResetFeature.id)
-            guard lookup.isPresent else { return }
-            try await ResetFeature.reset(on: transport, featureIndex: lookup.featureIndex)
-        } catch { OptuneLog.write(.warning, "write", "writeReset failed: \(error)") }
     }
 
     private static func writeBacklight(

@@ -25,10 +25,10 @@ A native menu bar app and a command line tool. No account, no telemetry, no back
 ## What it does
 
 - **Buttons.** Give any button a shortcut, a media key, a mouse click, Mission Control, an app or a shell command. Press a button on the mouse to find it on the page.
-- **Gestures.** Hold the thumb button and swipe: four directions, four actions.
+- **Gestures.** Hold the thumb button and swipe: four directions, four actions, and you choose how far a swipe has to go.
 - **Pointer.** Set the DPI, keep up to six stages and step through them from the menu bar or with <kbd>⌃</kbd><kbd>⌥</kbd><kbd>D</kbd>.
 - **Wheel.** SmartShift and its threshold, ratchet or free spin, scroll direction, thumb wheel.
-- **Battery.** Two weeks of history, time left, and an alert at a level you choose per device.
+- **Battery.** Two weeks of history, time left, an alert at a level you choose per device, and CSV export.
 - **Per-app profiles.** Pointer and wheel settings follow the app in front, and go back when you leave it.
 - **Easy-Switch.** See which computers the device is paired with and move it to another one.
 - **Automation.** `optune://` links for Shortcuts, JSON from the command line, automatic settings backup.

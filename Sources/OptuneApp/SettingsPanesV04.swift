@@ -400,7 +400,6 @@ struct GeneralPane: View {
     @State private var thresholdDraft: Double = Double(SettingsStore.shared.app.lowBatteryThreshold)
     @State private var launchAtLogin: Bool = LoginItem.isEnabled
     @State private var nicknameDraft: String = ""
-    @State private var showResetConfirm = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: OptuneDesign.Spacing.xl) {
@@ -517,15 +516,7 @@ struct GeneralPane: View {
                 SectionHeader("Device")
                 InsetGroup {
                     nicknameRow
-                    GroupDivider()
-                    resetRow
                 }
-            }
-            .alert("Factory-reset device?", isPresented: $showResetConfirm) {
-                Button("Cancel", role: .cancel) { }
-                Button("Reset", role: .destructive) { model.factoryReset() }
-            } message: {
-                Text("This calls 0x0020 reset and clears button assignments, DPI presets, and the friendly name on the device.")
             }
         }
         .onAppear {
@@ -567,37 +558,6 @@ struct GeneralPane: View {
                 .buttonStyle(.ghost)
                 .disabled(nicknameDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
-        }
-        .padding(.horizontal, OptuneDesign.Spacing.lg - 2)
-        .padding(.vertical, OptuneDesign.Spacing.md)
-    }
-
-    private var resetRow: some View {
-        HStack(spacing: OptuneDesign.Spacing.md) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(Color.red.opacity(0.14))
-                Image(systemName: "arrow.counterclockwise")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.red)
-            }
-            .frame(width: 22, height: 22)
-
-            VStack(alignment: .leading, spacing: 1) {
-                Text("Factory reset").font(OptuneDesign.Typography.body)
-                Text("Erases on-device customizations: DPI presets, button assignments, friendly name, hi-res wheel mode.")
-                    .font(OptuneDesign.Typography.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer()
-            Button(role: .destructive) {
-                showResetConfirm = true
-            } label: {
-                Label("Reset device", systemImage: "exclamationmark.triangle")
-            }
-            .buttonStyle(.ghost(tint: .red))
         }
         .padding(.horizontal, OptuneDesign.Spacing.lg - 2)
         .padding(.vertical, OptuneDesign.Spacing.md)
