@@ -606,6 +606,7 @@ struct NotificationsPane: View {
     @State private var threshold: Double = Double(SettingsStore.shared.app.lowBatteryThreshold)
     @State private var connectionAlerts: Bool = SettingsStore.shared.app.connectionNotificationsEnabled
     @State private var hostAlerts: Bool = SettingsStore.shared.app.hostSwitchNotificationsEnabled
+    @State private var chargedAlerts: Bool = SettingsStore.shared.app.chargedNotificationsEnabled
 
     var body: some View {
         VStack(alignment: .leading, spacing: OptuneDesign.Spacing.xl) {
@@ -617,6 +618,21 @@ struct NotificationsPane: View {
             VStack(alignment: .leading, spacing: 0) {
                 SectionHeader("Battery")
                 InsetGroup {
+                    InsetRow(
+                        title: "Fully charged",
+                        subtitle: "Alert when charging reaches 100%."
+                    ) {
+                        iconBlock("battery.100.bolt", tint: .secondary)
+                    } trailing: {
+                        Toggle("", isOn: $chargedAlerts)
+                            .toggleStyle(.switch)
+                            .controlSize(.small)
+                            .labelsHidden()
+                            .onChange(of: chargedAlerts) { _, new in
+                                SettingsStore.shared.updateApp { $0.chargedNotificationsEnabled = new }
+                            }
+                    }
+                    GroupDivider()
                     InsetRow(
                         title: "Low-battery alerts",
                         subtitle: "Fires once per drain cycle when a device drops below the threshold."

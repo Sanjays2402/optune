@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), version
 
 ## [Unreleased]
 
+## [0.12.0] — 2026-12-28
+
+### Added
+- **SmartShift switch in the menu bar**, so it takes one click.
+- **Fully charged alert**, off until you turn it on under Notifications.
+- **Menu bar percentage** can be hidden (General).
+- **`optune status`**: battery, DPI and SmartShift of every connected device in one command, with `--json`.
+
 ## [0.11.0] — 2026-12-27
 
 ### Added

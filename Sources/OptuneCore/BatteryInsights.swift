@@ -166,3 +166,24 @@ public enum BatteryCSV {
         return (["time,percent,charging"] + rows).joined(separator: "\n") + "\n"
     }
 }
+
+/// Decides when to say that a device has finished charging: once per charge, and only if it was seen
+/// filling up, so that opening the app next to a full mouse says nothing.
+public struct ChargeAlert: Sendable {
+    private var armed = false
+
+    public init() {}
+
+    public mutating func update(percent: Int, charging: Bool) -> Bool {
+        guard charging else {
+            armed = false
+            return false
+        }
+        if percent < 100 {
+            armed = true
+            return false
+        }
+        defer { armed = false }
+        return armed
+    }
+}

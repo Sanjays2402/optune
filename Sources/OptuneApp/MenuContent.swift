@@ -347,6 +347,7 @@ private struct DPIRow: View {
 }
 
 private struct SmartShiftRow: View {
+    @EnvironmentObject private var model: DeviceModel
     let state: DeviceTelemetry.SmartShift
     let descriptor: DeviceDescriptor
 
@@ -356,7 +357,17 @@ private struct SmartShiftRow: View {
             label: "SmartShift",
             secondary: secondary
         ) {
-            CapabilityPill(text: pillText, tone: pillTone)
+            if case .ok(let on, let threshold, _) = state {
+                Toggle("SmartShift", isOn: Binding(
+                    get: { on },
+                    set: { model.setSmartShiftEnabled($0, threshold: threshold) }
+                ))
+                .toggleStyle(.switch)
+                .controlSize(.small)
+                .labelsHidden()
+            } else {
+                CapabilityPill(text: pillText, tone: pillTone)
+            }
         }
     }
 
@@ -370,7 +381,7 @@ private struct SmartShiftRow: View {
 
     private var pillText: String {
         switch state {
-        case .ok(let on, _, _): return on ? "On" : "Off"
+        case .ok: return ""
         case .unavailable: return "—"
         case .unknown: return "—"
         }
@@ -378,7 +389,7 @@ private struct SmartShiftRow: View {
 
     private var pillTone: CapabilityPill.Tone {
         switch state {
-        case .ok(let on, _, _): return on ? .positive : .neutral
+        case .ok: return .neutral
         case .unavailable: return .warning
         case .unknown: return .neutral
         }

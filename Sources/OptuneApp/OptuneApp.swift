@@ -60,13 +60,14 @@ struct OptuneApp: App {
 /// Menu-bar label with a battery-aware mouse icon and inline percent text.
 private struct MenuBarLabel: View {
     @EnvironmentObject private var model: DeviceModel
+    @AppStorage("showMenuBarPercent") private var showPercent = true
 
     var body: some View {
         HStack(spacing: 4) {
             Image(nsImage: MenuBarIcon.image)
                 .renderingMode(.template)
                 .foregroundStyle(iconTint)
-            if let label = trailingLabel {
+            if showPercent, let label = trailingLabel {
                 Text(label)
                     .font(.system(size: 11, weight: .semibold))
                     .monospacedDigit()

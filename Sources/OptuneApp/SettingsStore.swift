@@ -114,6 +114,8 @@ struct OptuneAppSettings: Codable, Equatable {
     var backupFolderPath: String?
     /// How far a gesture-button swipe has to go.
     var swipeDistance: GestureRecognizer.SwipeDistance = .normal
+    /// Notify when charging reaches 100 %.
+    var chargedNotificationsEnabled: Bool = false
 
     init() {}
 
@@ -122,7 +124,7 @@ struct OptuneAppSettings: Codable, Equatable {
         case connectionNotificationsEnabled, hostSwitchNotificationsEnabled
         case launchAtLogin, autoApplyOnReconnect
         case appProfilesEnabled, appProfiles, autoUpdateEnabled, welcomeCompleted, dpiHotkeyEnabled
-        case hostHotkeysEnabled, urlSchemeEnabled, backupEnabled, backupFolderPath, swipeDistance
+        case hostHotkeysEnabled, urlSchemeEnabled, backupEnabled, backupFolderPath, swipeDistance, chargedNotificationsEnabled
     }
 
     init(from decoder: Decoder) throws {
@@ -142,6 +144,7 @@ struct OptuneAppSettings: Codable, Equatable {
         urlSchemeEnabled                 = (try? c.decodeIfPresent(Bool.self,   forKey: .urlSchemeEnabled))                 ?? false
         backupEnabled                    = (try? c.decodeIfPresent(Bool.self,   forKey: .backupEnabled))                    ?? false
         backupFolderPath                 = try? c.decodeIfPresent(String.self,  forKey: .backupFolderPath)
+        chargedNotificationsEnabled      = (try? c.decodeIfPresent(Bool.self,   forKey: .chargedNotificationsEnabled))      ?? false
         swipeDistance                    = (try? c.decodeIfPresent(GestureRecognizer.SwipeDistance.self, forKey: .swipeDistance)) ?? .normal
     }
 }

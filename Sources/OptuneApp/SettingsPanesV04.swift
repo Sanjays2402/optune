@@ -399,6 +399,7 @@ struct GeneralPane: View {
     @State private var notifyEnabled: Bool = SettingsStore.shared.app.lowBatteryNotificationsEnabled
     @State private var thresholdDraft: Double = Double(SettingsStore.shared.app.lowBatteryThreshold)
     @State private var launchAtLogin: Bool = LoginItem.isEnabled
+    @AppStorage("showMenuBarPercent") private var showMenuBarPercent = true
     @State private var nicknameDraft: String = ""
 
     var body: some View {
@@ -503,6 +504,20 @@ struct GeneralPane: View {
                                 LoginItem.setEnabled(new)
                                 SettingsStore.shared.updateApp { $0.launchAtLogin = new }
                             }
+                    }
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 0) {
+                SectionHeader("Menu bar")
+                InsetGroup {
+                    InsetRow(title: "Show battery percentage", subtitle: "Next to the icon in the menu bar.") {
+                        EmptyView()
+                    } trailing: {
+                        Toggle("Show battery percentage", isOn: $showMenuBarPercent)
+                            .toggleStyle(.switch)
+                            .controlSize(.small)
+                            .labelsHidden()
                     }
                 }
             }

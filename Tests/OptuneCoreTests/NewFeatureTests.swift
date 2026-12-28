@@ -30,3 +30,20 @@ final class BatteryCSVTests: XCTestCase {
         XCTAssertEqual(BatteryCSV.make([]), "time,percent,charging\n")
     }
 }
+
+final class ChargeAlertTests: XCTestCase {
+    func test_saysSoOnceAfterFillingUp() {
+        var alert = ChargeAlert()
+        XCTAssertFalse(alert.update(percent: 80, charging: true))
+        XCTAssertTrue(alert.update(percent: 100, charging: true))
+        XCTAssertFalse(alert.update(percent: 100, charging: true))
+    }
+
+    func test_quietWhenAlreadyFullOrUnplugged() {
+        var alert = ChargeAlert()
+        XCTAssertFalse(alert.update(percent: 100, charging: true))
+        XCTAssertFalse(alert.update(percent: 60, charging: true))
+        XCTAssertFalse(alert.update(percent: 70, charging: false))
+        XCTAssertFalse(alert.update(percent: 100, charging: true))
+    }
+}

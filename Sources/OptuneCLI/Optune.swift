@@ -9,7 +9,7 @@ struct Optune: AsyncParsableCommand {
         abstract: "Configure Logitech devices on macOS — Logitech Options+ alternative.",
         version: OptuneCore.Optune.version,
         subcommands: [
-            Devices.self, Doctor.self,
+            Devices.self, Doctor.self, StatusCommand.self,
             Battery.self, DPICommand.self, SmartShiftCommand.self, ButtonsCommand.self,
             FirmwareCommand.self, NameCommand.self, HostCommand.self, ProfileCommand.self,
             WheelCommand.self, SpeedCommand.self, ThumbWheelCommand.self,

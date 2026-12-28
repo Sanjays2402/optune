@@ -813,6 +813,13 @@ final class DeviceModel: ObservableObject {
                     threshold: store.lowBatteryThreshold(for: device),
                     enabled: store.app.lowBatteryNotificationsEnabled
                 )
+                OptuneNotifications.shared.notifyFullyCharged(
+                    deviceKey: key,
+                    deviceLabel: label,
+                    percent: Int(percent),
+                    charging: charging,
+                    enabled: store.app.chargedNotificationsEnabled
+                )
                 // Connection up event — battery readout means the device is talking.
                 OptuneNotifications.shared.notifyConnectionChange(
                     deviceKey: key,

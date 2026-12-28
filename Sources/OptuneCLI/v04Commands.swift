@@ -345,6 +345,53 @@ struct SpeedCommand: AsyncParsableCommand {
     }
 }
 
+// MARK: - status
+
+struct StatusCommand: AsyncParsableCommand {
+    static let configuration = CommandConfiguration(
+        commandName: "status",
+        abstract: "Battery, DPI and SmartShift of every connected device at once."
+    )
+
+    @Flag(name: .shortAndLong, help: "Output JSON.")
+    var json: Bool = false
+
+    func run() async throws {
+        let devices = DeviceRegistry.configurable(in: HIDEnumerator.logitechDevices())
+        if devices.isEmpty { throw CLIError.noMatchingDevice }
+
+        var rows: [[String: Any]] = []
+        for device in devices {
+            var row: [String: Any] = [
+                "device": device.displayName,
+                "productId": String(format: "0x%04X", device.productID)
+            ]
+            var parts: [String] = []
+            if let transport = try? HIDPPTransport(matching: device) {
+                defer { transport.close() }
+                if let battery = (try? await BatteryReader.read(on: transport)) ?? nil {
+                    row["batteryPercent"] = battery.percent
+                    row["chargingState"] = "\(battery.chargingState)"
+                    parts.append("battery \(battery.percent)% (\(battery.chargingState))")
+                }
+                if let dpi = try? await AdjustableDPIFeature.snapshot(on: transport) {
+                    row["dpi"] = dpi.currentDPI
+                    parts.append("\(dpi.currentDPI) dpi")
+                }
+                if let shift = (try? await SmartShiftFeature.snapshot(on: transport)) ?? nil {
+                    row["smartShift"] = shift.smartShiftEnabled
+                    parts.append("SmartShift \(shift.smartShiftEnabled ? "on" : "off")")
+                }
+            }
+            rows.append(row)
+            if !json {
+                print("\(device.displayName): \(parts.isEmpty ? "did not answer" : parts.joined(separator: ", "))")
+            }
+        }
+        if json { try CLISupport.writeJSON(rows) }
+    }
+}
+
 // MARK: - monitor
 
 struct MonitorCommand: AsyncParsableCommand {

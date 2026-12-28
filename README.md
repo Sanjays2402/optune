@@ -78,6 +78,7 @@ sudo ln -sf /Applications/Optune.app/Contents/MacOS/optune /usr/local/bin/optune
 
 ```sh
 optune doctor                              # what is connected, and does it answer
+optune status                              # battery, DPI and SmartShift of every device
 optune battery
 optune dpi --value 1600
 optune smartshift --enable --threshold 20

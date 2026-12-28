@@ -22,6 +22,7 @@ sudo ln -sf /Applications/Optune.app/Contents/MacOS/optune /usr/local/bin/optune
 |---|---|
 | `optune devices [--all] [--json]` | List the Logitech devices macOS sees. `--all` includes every interface. |
 | `optune doctor` | Check that a device is there, answers, and what it can do. Start here when something is wrong. |
+| `optune status [--json]` | Battery, DPI and SmartShift of every connected device |
 | `optune battery [--json]` | Charge and charging state |
 | `optune fw [--json]` | Firmware versions |
 | `optune dpi [--value 1600] [--json]` | Read or set the sensitivity |
