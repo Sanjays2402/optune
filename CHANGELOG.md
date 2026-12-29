@@ -5,6 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), version
 
 ## [Unreleased]
 
+### Added
+- **Saved settings come back on reconnect:** with General → On reconnect → Restore saved settings on, Optune re-applies
+  your DPI, SmartShift (with its threshold), pointer speed, wheel and thumb-wheel settings when a mouse wakes or
+  reconnects. Settings that already match the device are left alone, and **Apply saved settings** pushes them on demand.
+
+### Fixed
+- Toggling SmartShift from the menu bar, a button or `optune://smartshift/…` keeps the threshold the wheel is using
+  instead of resetting it to 25.
+- Choosing a DPI is remembered as your preferred DPI. Per-app profiles no longer overwrite the saved device
+  preferences.
+
 ## [0.12.0] — 2026-12-28
 
 ### Added

@@ -48,6 +48,14 @@ Per-app profiles store a DPI value distinct from the global one. When the focuse
 
 The flip is debounced 50 ms so rapidly Cmd-Tabbing doesn't thrash the firmware.
 
+## Saved settings on reconnect
+
+Optune remembers the last DPI you chose, together with SmartShift (mode and threshold), pointer speed, wheel and
+thumb-wheel settings, per device in `~/Library/Application Support/Optune/settings.json`. With **Settings → General →
+On reconnect → Restore saved settings** switched on (the default), those values are written back after the mouse wakes
+or reconnects; values the mouse already reports are skipped. **Apply saved settings** pushes them to the primary mouse
+on demand. Per-app profiles change the device without overwriting what is saved here.
+
 ## CLI
 
 ```bash
