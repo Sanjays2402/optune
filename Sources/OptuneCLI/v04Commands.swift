@@ -650,7 +650,7 @@ struct ThumbWheelCommand: AsyncParsableCommand {
                 "inverted": current.inverted
             ] as [String: Any])
         } else {
-            print("Thumb wheel — diverted: \(current.diverted ? "yes" : "no"), inverted: \(current.inverted ? "yes" : "no")")
+            print("\(device.displayName) — thumb wheel diverted: \(current.diverted ? "yes" : "no"), inverted: \(current.inverted ? "yes" : "no")")
         }
     }
 }

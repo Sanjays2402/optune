@@ -314,7 +314,7 @@ final class RemapEngine {
         case .runShell(let cmd):
             dispatchQueue.async {
                 let p = Process()
-                p.launchPath = "/bin/zsh"
+                p.executableURL = URL(fileURLWithPath: "/bin/zsh")
                 p.arguments = ["-lc", cmd]
                 try? p.run()
             }
