@@ -20,6 +20,7 @@ lede: Three columns — shipped, in flight, on the wishlist. Optune isn't done; 
 | **v0.10** | Hardened device registry and HID++ parsing, clearer settings decoding, CLI argument validation |
 | **v0.11** | More button actions (lock, screenshots, zoom, Escape…), swipe distance, battery CSV export |
 | **v0.12** | Menu bar SmartShift switch, fully charged alert, optional menu bar percentage, `optune status` |
+| **v0.13** | Saved settings re-applied on reconnect, SmartShift threshold kept when toggling, preferred DPI remembered |
 
 ## In flight (next)
 

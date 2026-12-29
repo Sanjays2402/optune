@@ -178,7 +178,12 @@ final class RemapEngine {
                 if let event = ReprogControlsV4Feature.decodeButtonEvent(response, featureIndex: featureIndex) {
                     Task { @MainActor in self.handle(event: event) }
                 } else if let xy = ReprogControlsV4Feature.decodeRawXYEvent(response, featureIndex: featureIndex) {
-                    Task { @MainActor in self.recognizer.move(dx: xy.dx, dy: xy.dy) }
+                    Task { @MainActor in
+                        // Only a gesture button we are currently tracking accumulates travel,
+                        // and never while paused for "press a button to find it".
+                        guard self.activeGestureCID != nil, !self.paused else { return }
+                        self.recognizer.move(dx: xy.dx, dy: xy.dy)
+                    }
                 }
             }
         }
@@ -227,6 +232,9 @@ final class RemapEngine {
         }
         for cid in rising {
             if gestures[cid] != nil {
+                // Ignore a second gesture button going down while one is already being
+                // tracked; overwriting would drop the active gesture without finishing it.
+                guard activeGestureCID == nil else { continue }
                 activeGestureCID = cid
                 recognizer = GestureRecognizer(threshold: SettingsStore.shared.app.swipeDistance.threshold)
                 recognizer.begin()
