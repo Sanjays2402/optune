@@ -309,6 +309,7 @@ final class DeviceModel: ObservableObject {
     }
 
     func refresh() {
+        let previous = devices
         let next = HIDEnumerator.logitechDevices()
         let appearing = Set(next.map { $0.productID }).subtracting(devices.map { $0.productID })
         let gone = Set(devices.map { $0.productID }).subtracting(next.map { $0.productID })
@@ -321,7 +322,32 @@ final class DeviceModel: ObservableObject {
         }
         self.devices = next
         self.lastRefresh = Date()
+        for device in previous where gone.contains(device.productID) {
+            // Record the down edge so the next successful poll fires the
+            // "reconnected" notification instead of being suppressed as first sight.
+            OptuneNotifications.shared.notifyConnectionChange(
+                deviceKey: connectionKey(for: device),
+                deviceLabel: displayLabel(for: device),
+                connected: false,
+                enabled: store.app.connectionNotificationsEnabled
+            )
+        }
         syncSession()
+    }
+
+    /// Stable per-device key for notification dedup.
+    private func connectionKey(for device: LogitechDevice) -> String {
+        "\(device.productID):\(device.serialNumber ?? "?")"
+    }
+
+    /// Name to show in notifications: user's nickname, else the model name.
+    private func displayLabel(for device: LogitechDevice) -> String {
+        if let stored = store.settings(for: device).nickname, !stored.isEmpty { return stored }
+        if let primary = primaryDevice,
+           primary.registryID == device.registryID,
+           primary.productID == device.productID,
+           !deviceNickname.isEmpty { return deviceNickname }
+        return DeviceRegistry.resolved(for: device).modelName
     }
 
     /// Which connection the saved settings, remaps and open transport belong to.
@@ -355,8 +381,12 @@ final class DeviceModel: ObservableObject {
         for g in settings.gestureBindings ?? [] { gestures[g.cid, default: [:]][g.direction] = g.action }
         gestureActions = gestures
         Task { [weak self] in
-            await self?.reconcileRemapEngine(for: primary)
-            await self?.pollTelemetry()
+            guard let self else { return }
+            if self.store.app.autoApplyOnReconnect {
+                await self.restoreSavedPreferences(for: primary)
+            }
+            await self.reconcileRemapEngine(for: primary)
+            await self.pollTelemetry()
         }
     }
 
@@ -364,60 +394,206 @@ final class DeviceModel: ObservableObject {
         Task { await pollTelemetry() }
     }
 
+    // MARK: - Restore saved preferences on reconnect
+
+    /// Re-apply the settings remembered for this device (DPI, SmartShift, pointer
+    /// speed, wheel, thumb wheel) after it wakes, reconnects or the app relaunches.
+    private func restoreSavedPreferences(for device: LogitechDevice) async {
+        let saved = store.settings(for: device)
+        let preferences = DevicePreferences(
+            dpi: saved.preferredDPI,
+            smartShiftEnabled: saved.smartShiftEnabled,
+            smartShiftThreshold: saved.smartShiftThreshold,
+            pointerSpeedMultiplier: saved.pointerSpeedMultiplier,
+            wheelInverted: saved.wheelInverted,
+            wheelRatchet: saved.wheelRatchet,
+            thumbWheelDiverted: saved.thumbWheelDiverted,
+            thumbWheelInverted: saved.thumbWheelInverted
+        )
+        guard !preferences.isEmpty else { return }
+        guard let transport = try? HIDPPTransport(matching: device) else { return }
+        defer { transport.close() }
+
+        let current = await Self.readRestoreSnapshot(on: transport)
+        let plan = DeviceRestore.plan(saved: preferences, current: current)
+        guard !plan.isEmpty else { return }
+        OptuneLog.write(.info, "restore", "re-applying \(plan.count) saved setting(s) after reconnect")
+        for step in plan {
+            do {
+                try await Self.applyRestoreStep(step, on: transport, device: device)
+            } catch {
+                OptuneLog.write(.warning, "restore", "could not re-apply \(step): \(error)")
+            }
+        }
+    }
+
+    /// Re-apply the saved settings on demand (General → On reconnect → Apply now).
+    func restoreSavedSettingsNow() {
+        guard let device = primaryDevice else { return }
+        Task { [weak self] in
+            guard let self else { return }
+            await self.restoreSavedPreferences(for: device)
+            await self.pollTelemetry()
+        }
+    }
+
+    private static func readRestoreSnapshot(on transport: HIDPPTransport) async -> DeviceSnapshot {
+        var snapshot = DeviceSnapshot()
+        if let dpi = try? await AdjustableDPIFeature.snapshot(on: transport) {
+            snapshot.dpi = dpi.currentDPI
+        }
+        if let shift = try? await SmartShiftFeature.snapshot(on: transport) {
+            snapshot.smartShiftEnabled = shift.smartShiftEnabled
+            snapshot.smartShiftThreshold = shift.autoDisengage == 0xFF ? shift.defaultThreshold : shift.autoDisengage
+        }
+        if let lookup = try? await RootFeature.getFeature(on: transport, featureID: PointerSpeedFeature.id),
+           lookup.isPresent,
+           let speed = try? await PointerSpeedFeature.getSpeed(on: transport, featureIndex: lookup.featureIndex) {
+            snapshot.pointerSpeedMultiplier = speed
+        }
+        if let wheel = try? await HiResWheelFeature.snapshot(on: transport) {
+            snapshot.wheelInverted = wheel.mode.contains(.inverted)
+            snapshot.wheelRatchet = wheel.isRatchet
+        }
+        if let thumb = try? await ThumbWheelFeature.snapshot(on: transport) {
+            snapshot.thumbWheelDiverted = thumb.diverted
+            snapshot.thumbWheelInverted = thumb.inverted
+        }
+        return snapshot
+    }
+
+    private static func applyRestoreStep(_ step: RestoreStep, on transport: HIDPPTransport, device: LogitechDevice) async throws {
+        switch step {
+        case .dpi(let value):
+            let lookup = try await RootFeature.getFeature(on: transport, featureID: AdjustableDPIFeature.id)
+            guard lookup.isPresent else { return }
+            let range = try? await AdjustableDPIFeature.getDPIList(on: transport, featureIndex: lookup.featureIndex)
+            let clamped = AdjustableDPIFeature.clamp(value, reported: range, device: device)
+            _ = try await AdjustableDPIFeature.setDPI(on: transport, featureIndex: lookup.featureIndex, dpi: clamped)
+
+        case .smartShift(let enabled, let threshold):
+            guard let endpoint = try await SmartShiftFeature.locate(on: transport) else { return }
+            let effective: UInt8
+            if let threshold {
+                effective = threshold
+            } else {
+                let status = try await SmartShiftFeature.getStatus(on: transport, endpoint: endpoint)
+                effective = (1...50).contains(status.autoDisengage) ? status.autoDisengage : status.defaultThreshold
+            }
+            _ = try await SmartShiftFeature.setStatus(
+                on: transport,
+                endpoint: endpoint,
+                enabled: enabled,
+                threshold: effective
+            )
+
+        case .pointerSpeed(let multiplier):
+            let lookup = try await RootFeature.getFeature(on: transport, featureID: PointerSpeedFeature.id)
+            guard lookup.isPresent else { return }
+            _ = try await PointerSpeedFeature.setSpeed(
+                on: transport,
+                featureIndex: lookup.featureIndex,
+                multiplier: multiplier
+            )
+
+        case .wheelRatchet(let ratchet):
+            _ = try await HiResWheelFeature.setRatchet(on: transport, engaged: ratchet)
+
+        case .wheelInverted(let inverted):
+            let lookup = try await RootFeature.getFeature(on: transport, featureID: HiResWheelFeature.id)
+            guard lookup.isPresent else { return }
+            var mode = try await HiResWheelFeature.getMode(on: transport, featureIndex: lookup.featureIndex)
+            if inverted {
+                mode.insert(.inverted)
+            } else {
+                mode.remove(.inverted)
+            }
+            _ = try await HiResWheelFeature.setMode(on: transport, featureIndex: lookup.featureIndex, mode: mode)
+
+        case .thumbWheel(let diverted, let inverted):
+            let lookup = try await RootFeature.getFeature(on: transport, featureID: ThumbWheelFeature.id)
+            guard lookup.isPresent else { return }
+            let current = try await ThumbWheelFeature.getStatus(on: transport, featureIndex: lookup.featureIndex)
+            _ = try await ThumbWheelFeature.setStatus(
+                on: transport,
+                featureIndex: lookup.featureIndex,
+                diverted: diverted ?? current.diverted,
+                inverted: inverted ?? current.inverted
+            )
+        }
+    }
+
     /// Push a new DPI to the device, then refresh telemetry. UI calls this
-    /// when the slider commits a value.
-    func applyDPI(_ value: Int) {
+    /// when the slider commits a value. `recordPreference` remembers the value
+    /// for reconnect restore; per-app profiles pass false so they don't overwrite it.
+    func applyDPI(_ value: Int, recordPreference: Bool = true) {
         Task { [weak self] in
             guard let self else { return }
             guard let device = self.primaryDevice else { return }
             await Self.writeDPI(value, to: device)
+            if recordPreference, value > 0 {
+                self.store.update(for: device) { $0.preferredDPI = value }
+            }
             await self.pollTelemetry()
         }
     }
 
     /// Toggle SmartShift on/off (keeps the current threshold).
-    func setSmartShiftEnabled(_ enabled: Bool, threshold: UInt8? = nil) {
+    /// `recordPreference: false` is for per-app profiles, which must not overwrite
+    /// the saved preference that reconnect restore reads.
+    func setSmartShiftEnabled(_ enabled: Bool, threshold: UInt8? = nil, recordPreference: Bool = true) {
         Task { [weak self] in
             guard let self else { return }
             guard let device = self.primaryDevice else { return }
-            await Self.writeSmartShift(enabled: enabled, threshold: threshold, on: device)
-            self.store.update(for: device) { settings in
-                settings.smartShiftEnabled = enabled
-                if let threshold { settings.smartShiftThreshold = threshold }
+            // A nil threshold means "keep what the mouse is using" — fall back to the
+            // stored threshold, and inside writeSmartShift to the device's own value.
+            let wanted = threshold ?? self.store.settings(for: device).smartShiftThreshold
+            await Self.writeSmartShift(enabled: enabled, threshold: wanted, on: device)
+            if recordPreference {
+                self.store.update(for: device) { settings in
+                    settings.smartShiftEnabled = enabled
+                    if let wanted { settings.smartShiftThreshold = wanted }
+                }
             }
             await self.pollTelemetry()
         }
     }
 
     /// Switch wheel ratchet/freespin without touching invert.
-    func setWheelRatchet(_ ratchet: Bool) {
+    func setWheelRatchet(_ ratchet: Bool, recordPreference: Bool = true) {
         Task { [weak self] in
             guard let self else { return }
             guard let device = self.primaryDevice else { return }
             await Self.writeWheelRatchet(ratchet, on: device)
-            self.store.update(for: device) { $0.wheelRatchet = ratchet }
+            if recordPreference {
+                self.store.update(for: device) { $0.wheelRatchet = ratchet }
+            }
             await self.pollTelemetry()
         }
     }
 
     /// Toggle invert on the wheel.
-    func setWheelInverted(_ inverted: Bool) {
+    func setWheelInverted(_ inverted: Bool, recordPreference: Bool = true) {
         Task { [weak self] in
             guard let self else { return }
             guard let device = self.primaryDevice else { return }
             await Self.writeWheelInverted(inverted, on: device)
-            self.store.update(for: device) { $0.wheelInverted = inverted }
+            if recordPreference {
+                self.store.update(for: device) { $0.wheelInverted = inverted }
+            }
             await self.pollTelemetry()
         }
     }
 
     /// Apply pointer-speed multiplier (0x2205) — clamps 0.4–2.0.
-    func setPointerSpeed(_ multiplier: Double) {
+    func setPointerSpeed(_ multiplier: Double, recordPreference: Bool = true) {
         Task { [weak self] in
             guard let self else { return }
             guard let device = self.primaryDevice else { return }
             await Self.writePointerSpeed(multiplier, on: device)
-            self.store.update(for: device) { $0.pointerSpeedMultiplier = multiplier }
+            if recordPreference {
+                self.store.update(for: device) { $0.pointerSpeedMultiplier = multiplier }
+            }
             await self.pollTelemetry()
         }
     }
@@ -541,12 +717,14 @@ final class DeviceModel: ObservableObject {
     }
 
     /// Invert ThumbWheel scroll direction (0x2150).
-    func setThumbWheelInverted(_ inverted: Bool) {
+    func setThumbWheelInverted(_ inverted: Bool, recordPreference: Bool = true) {
         Task { [weak self] in
             guard let self else { return }
             guard let device = self.primaryDevice else { return }
             await Self.writeThumbWheel(diverted: nil, inverted: inverted, on: device)
-            self.store.update(for: device) { $0.thumbWheelInverted = inverted }
+            if recordPreference {
+                self.store.update(for: device) { $0.thumbWheelInverted = inverted }
+            }
             await self.pollTelemetry()
         }
     }
@@ -795,17 +973,8 @@ final class DeviceModel: ObservableObject {
             // Persist battery sample + fire low-battery notification.
             if case .ok(let percent, let charging, _) = b {
                 store.recordBattery(percent: Int(percent), charging: charging, for: device)
-                let key = "\(device.productID):\(device.serialNumber ?? "?")"
-                let stored = store.settings(for: device).nickname
-                let resolved: String
-                if let stored, !stored.isEmpty {
-                    resolved = stored
-                } else if !deviceNickname.isEmpty {
-                    resolved = deviceNickname
-                } else {
-                    resolved = DeviceRegistry.resolved(for: device).modelName
-                }
-                let label = resolved
+                let key = connectionKey(for: device)
+                let label = displayLabel(for: device)
                 OptuneNotifications.shared.notifyLowBattery(
                     deviceKey: key,
                     deviceLabel: label,
@@ -989,11 +1158,20 @@ final class DeviceModel: ObservableObject {
         defer { transport.close() }
         do {
             guard let endpoint = try await SmartShiftFeature.locate(on: transport) else { return }
+            let effective: UInt8
+            if let threshold {
+                effective = threshold
+            } else {
+                // Keep the threshold the mouse is using; 0xFF means SmartShift is off,
+                // in which case fall back to the firmware default. Never reset to 25.
+                let status = try await SmartShiftFeature.getStatus(on: transport, endpoint: endpoint)
+                effective = (1...50).contains(status.autoDisengage) ? status.autoDisengage : status.defaultThreshold
+            }
             try await SmartShiftFeature.setStatus(
                 on: transport,
                 endpoint: endpoint,
                 enabled: enabled,
-                threshold: threshold ?? 25
+                threshold: effective
             )
         } catch { OptuneLog.write(.warning, "write", "writeSmartShift failed: \(error)") }
     }

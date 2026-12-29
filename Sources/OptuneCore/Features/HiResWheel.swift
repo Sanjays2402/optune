@@ -117,18 +117,22 @@ public enum PointerSpeedFeature {
         return Double(raw) / 256.0
     }
 
+    /// 8.8 fixed-point encoding of a multiplier, clamped to 0.4...2.0.
+    /// A NaN multiplier would survive max/min and trap the UInt16 conversion;
+    /// non-finite input becomes 1.0x. Rounds to the nearest 1/256 step.
+    public static func fixedPoint(_ multiplier: Double) -> UInt16 {
+        let finite = multiplier.isFinite ? multiplier : 1.0
+        let clamped = max(0.4, min(2.0, finite))
+        return UInt16((clamped * 256.0).rounded())
+    }
+
     @discardableResult
     public static func setSpeed(
         on transport: HIDPPTransport,
         featureIndex: UInt8,
         multiplier: Double
     ) async throws -> Double {
-        // A NaN multiplier would survive max/min and trap the UInt16
-        // conversion; treat non-finite input as 1.0x. Round to the nearest
-        // 1/256 step instead of truncating toward zero.
-        let finite = multiplier.isFinite ? multiplier : 1.0
-        let clamped = max(0.4, min(2.0, finite))
-        let raw = UInt16((clamped * 256.0).rounded())
+        let raw = fixedPoint(multiplier)
         let hi = UInt8((raw >> 8) & 0xFF)
         let lo = UInt8(raw & 0xFF)
         let resp = try await transport.sendLong(

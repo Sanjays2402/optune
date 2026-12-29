@@ -116,34 +116,34 @@ final class AppProfileManager: ObservableObject {
         guard let b = baseline, let model = deviceModel else { return }
         baseline = nil
         lastAppliedBundle = nil
-        if let dpi = b.dpi { model.applyDPI(dpi) }
-        if let on = b.smartShiftEnabled { model.setSmartShiftEnabled(on, threshold: b.smartShiftThreshold) }
-        if let speed = b.pointerSpeed { model.setPointerSpeed(speed) }
-        if let inverted = b.wheelInverted { model.setWheelInverted(inverted) }
-        if let ratchet = b.wheelRatchet { model.setWheelRatchet(ratchet) }
-        if let thumb = b.thumbWheelInverted { model.setThumbWheelInverted(thumb) }
+        if let dpi = b.dpi { model.applyDPI(dpi, recordPreference: false) }
+        if let on = b.smartShiftEnabled { model.setSmartShiftEnabled(on, threshold: b.smartShiftThreshold, recordPreference: false) }
+        if let speed = b.pointerSpeed { model.setPointerSpeed(speed, recordPreference: false) }
+        if let inverted = b.wheelInverted { model.setWheelInverted(inverted, recordPreference: false) }
+        if let ratchet = b.wheelRatchet { model.setWheelRatchet(ratchet, recordPreference: false) }
+        if let thumb = b.thumbWheelInverted { model.setThumbWheelInverted(thumb, recordPreference: false) }
     }
 
     private func apply(profile: AppProfile) {
         guard let model = deviceModel else { return }
         captureBaselineIfNeeded()
         if let dpi = profile.dpi {
-            model.applyDPI(dpi)
+            model.applyDPI(dpi, recordPreference: false)
         }
         if let speed = profile.pointerSpeed {
-            model.setPointerSpeed(speed)
+            model.setPointerSpeed(speed, recordPreference: false)
         }
         if let enabled = profile.smartShiftEnabled {
-            model.setSmartShiftEnabled(enabled, threshold: profile.smartShiftThreshold)
+            model.setSmartShiftEnabled(enabled, threshold: profile.smartShiftThreshold, recordPreference: false)
         }
         if let inverted = profile.wheelInverted {
-            model.setWheelInverted(inverted)
+            model.setWheelInverted(inverted, recordPreference: false)
         }
         if let ratchet = profile.wheelRatchet {
-            model.setWheelRatchet(ratchet)
+            model.setWheelRatchet(ratchet, recordPreference: false)
         }
         if let thumb = profile.thumbWheelInverted {
-            model.setThumbWheelInverted(thumb)
+            model.setThumbWheelInverted(thumb, recordPreference: false)
         }
     }
 

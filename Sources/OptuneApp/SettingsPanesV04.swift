@@ -399,6 +399,7 @@ struct GeneralPane: View {
     @State private var notifyEnabled: Bool = SettingsStore.shared.app.lowBatteryNotificationsEnabled
     @State private var thresholdDraft: Double = Double(SettingsStore.shared.app.lowBatteryThreshold)
     @State private var launchAtLogin: Bool = LoginItem.isEnabled
+    @State private var autoApplyOnReconnect: Bool = SettingsStore.shared.app.autoApplyOnReconnect
     @AppStorage("showMenuBarPercent") private var showMenuBarPercent = true
     @State private var nicknameDraft: String = ""
 
@@ -504,6 +505,56 @@ struct GeneralPane: View {
                                 LoginItem.setEnabled(new)
                                 SettingsStore.shared.updateApp { $0.launchAtLogin = new }
                             }
+                    }
+                }
+            }
+
+            // Reconnect restore
+            VStack(alignment: .leading, spacing: 0) {
+                SectionHeader("On reconnect")
+                InsetGroup {
+                    InsetRow(
+                        title: "Restore saved settings",
+                        subtitle: "Re-applies your saved DPI, SmartShift, pointer speed, wheel and thumb-wheel settings when a device wakes or reconnects."
+                    ) {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .fill(Color.accentColor.opacity(0.14))
+                            Image(systemName: "arrow.clockwise.circle")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(Color.accentColor)
+                        }
+                        .frame(width: 22, height: 22)
+                    } trailing: {
+                        Toggle("", isOn: $autoApplyOnReconnect)
+                            .toggleStyle(.switch)
+                            .controlSize(.small)
+                            .labelsHidden()
+                            .onChange(of: autoApplyOnReconnect) { _, new in
+                                SettingsStore.shared.updateApp { $0.autoApplyOnReconnect = new }
+                            }
+                    }
+                    if autoApplyOnReconnect {
+                        GroupDivider()
+                        InsetRow(
+                            title: "Apply now",
+                            subtitle: "Push the saved settings to the primary device without reconnecting."
+                        ) {
+                            ZStack {
+                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    .fill(Color.primary.opacity(0.06))
+                                Image(systemName: "arrow.down.to.line")
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .foregroundStyle(.secondary)
+                            }
+                            .frame(width: 22, height: 22)
+                        } trailing: {
+                            Button("Apply saved settings") {
+                                model.restoreSavedSettingsNow()
+                            }
+                            .buttonStyle(.ghost)
+                            .disabled(model.primaryDevice == nil)
+                        }
                     }
                 }
             }
