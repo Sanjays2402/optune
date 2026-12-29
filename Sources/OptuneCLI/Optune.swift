@@ -250,13 +250,37 @@ struct SmartShiftCommand: AsyncParsableCommand {
         }
 
         if enable || disable {
-            let status = try await SmartShiftFeature.setStatus(
-                on: transport,
-                endpoint: endpoint,
-                enabled: enable,
-                threshold: threshold ?? 25
-            )
-            print("SmartShift \(status.smartShiftEnabled ? "ON" : "OFF") · \(status.thresholdLabel)")
+            let status: SmartShiftFeature.Status
+            if enable, threshold == nil {
+                // Keep the threshold the wheel is using instead of resetting it to 25.
+                let current = try await SmartShiftFeature.getStatus(on: transport, endpoint: endpoint)
+                let kept = (1...50).contains(current.autoDisengage) ? current.autoDisengage : current.defaultThreshold
+                status = try await SmartShiftFeature.setStatus(
+                    on: transport,
+                    endpoint: endpoint,
+                    enabled: true,
+                    threshold: kept
+                )
+            } else {
+                status = try await SmartShiftFeature.setStatus(
+                    on: transport,
+                    endpoint: endpoint,
+                    enabled: enable,
+                    threshold: threshold ?? 25
+                )
+            }
+            if json {
+                try CLISupport.writeJSON([
+                    "device": device.displayName,
+                    "productId": String(format: "0x%04X", device.productID),
+                    "mode": status.mode.description,
+                    "smartShiftEnabled": status.smartShiftEnabled,
+                    "autoDisengage": status.autoDisengage,
+                    "defaultThreshold": status.defaultThreshold
+                ])
+                return
+            }
+            print("\(device.displayName) — SmartShift \(status.smartShiftEnabled ? "ON" : "OFF") · \(status.thresholdLabel)")
             return
         }
 

@@ -11,8 +11,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), version
   reconnects. Settings that already match the device are left alone, and **Apply saved settings** pushes them on demand.
 
 ### Fixed
-- Toggling SmartShift from the menu bar, a button or `optune://smartshift/…` keeps the threshold the wheel is using
-  instead of resetting it to 25.
+- Toggling SmartShift from the menu bar, a button, `optune://smartshift/…` or `optune smartshift --enable` keeps the
+  threshold the wheel is using instead of resetting it to 25.
+- `optune smartshift --enable|--disable --json` prints JSON instead of ignoring `--json`.
 - Choosing a DPI is remembered as your preferred DPI. Per-app profiles no longer overwrite the saved device
   preferences.
 
