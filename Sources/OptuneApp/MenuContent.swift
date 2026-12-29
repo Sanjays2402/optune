@@ -357,10 +357,12 @@ private struct SmartShiftRow: View {
             label: "SmartShift",
             secondary: secondary
         ) {
-            if case .ok(let on, let threshold, _) = state {
+            if case .ok(let on, _, _) = state {
                 Toggle("SmartShift", isOn: Binding(
                     get: { on },
-                    set: { model.setSmartShiftEnabled($0, threshold: threshold) }
+                    // No threshold: when switching back on, keep the saved threshold
+                    // instead of the firmware default the off state reports.
+                    set: { model.setSmartShiftEnabled($0) }
                 ))
                 .toggleStyle(.switch)
                 .controlSize(.small)
@@ -373,7 +375,7 @@ private struct SmartShiftRow: View {
 
     private var secondary: String? {
         switch state {
-        case .ok(_, let t, _): return "Sensitivity \(t)"
+        case .ok(let on, let t, _): return on ? "Sensitivity \(t)" : "Off"
         case .unavailable(let why): return why
         case .unknown: return "Reading…"
         }
