@@ -3,7 +3,7 @@ title: Pointer & DPI
 section: Features
 order: 110
 description: How AdjustableDPI (HID++ 0x2201) works, how Optune named presets bind to the firmware sensor range.
-lede: Optune uses AdjustableDPI (0x2201) to read your sensor's range and write a new value instantly. Presets are stored per-device and per-app.
+lede: Optune uses AdjustableDPI (0x2201) to read your sensor's range and set its resolution. Each device has its own presets. An app profile can set a specific DPI.
 ---
 
 # Pointer & DPI
@@ -30,7 +30,7 @@ Optune ships three named presets per device: **Low / Med / High**. The values ar
 
 So an MX Master 3S with a `[200, 8000]` range gets presets at **200 / 4000 / 8000**. An MX Anywhere 3 with `[200, 4000]` gets **200 / 2000 / 4000**.
 
-You can edit the values per device in **Settings → Pointer**. They're stored in `~/Library/Preferences/com.sanjays2402.optune.plist` keyed by the device's `productID`.
+You can edit the values per device in **Settings → Pointer**. Optune saves custom stages in the device's `dpiStages` array in `settings.json`.
 
 ## Cycle DPI from a button
 
@@ -40,13 +40,17 @@ When you cycle, Optune emits a brief **HUD overlay** with the new value so you d
 
 ## Per-app DPI
 
-Per-app profiles store a DPI value distinct from the global one. When the focused app changes, Optune's `NSWorkspace.didActivateApplicationNotification` observer:
+In **Settings → App Profiles**, enable **Set DPI** in a profile and choose a value. When a matching app comes to the front, Optune applies that DPI without changing your saved stages.
 
-1. Looks up the bundle ID in the profile store
-2. If found, applies the profile's DPI via `setSensorDpi`
-3. If not, applies the global default
+If the next profile omits DPI, the previous value can stay in effect. If no profile matches, including the optional default, Optune restores the DPI it read before the first profile. See [how profiles switch](profiles.html#when-you-switch-apps).
 
-The flip is debounced 50 ms so rapidly Cmd-Tabbing doesn't thrash the firmware.
+## Saved settings on reconnect
+
+Optune remembers the last DPI you chose, together with SmartShift (mode and threshold), pointer speed, wheel and
+thumb-wheel settings, per device in `~/Library/Application Support/Optune/settings.json`. With **Settings → General →
+On reconnect → Restore saved settings** switched on (the default), those values are written back after the mouse wakes
+or reconnects; values the mouse already reports are skipped. **Apply saved settings** pushes them to the primary mouse
+on demand. Per-app profiles change the device without overwriting what is saved here.
 
 ## CLI
 

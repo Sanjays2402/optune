@@ -13,13 +13,14 @@ lede: A guided tour of the layers — IOKit at the bottom, SwiftUI at the top, O
 ```
 ┌─────────────────────────────────────────┐
 │  SwiftUI (menu bar + Settings + welcome)│  OptuneApp
-│  RemapEngine, ProfileStore, Notifications│
+│  DeviceModel, AppProfileManager         │
+│  RemapEngine, SettingsStore             │
 ├─────────────────────────────────────────┤
-│  DeviceModel, DeviceRegistry             │  OptuneCore
-│  HIDPP feature set (battery, dpi, ...)   │  (Swift Package)
-│  HIDPPTransport                          │
+│  DeviceRegistry                         │  OptuneCore
+│  HIDPP feature set (battery, dpi, ...)  │  (Swift Package)
+│  HIDPPTransport                         │
 ├─────────────────────────────────────────┤
-│  IOHIDManager + IOHIDDevice              │  IOKit
+│  IOHIDManager + IOHIDDevice             │  IOKit
 └─────────────────────────────────────────┘
 ```
 
@@ -57,16 +58,13 @@ A HID++ "long" report (`0x11`) is exactly 20 bytes:
 
 `HIDPPTransport.send(...)` handles the cookie, async/await pairing, and timeouts. Features built on top — `UnifiedBattery`, `AdjustableDPI`, etc. — are typed wrappers that encode the params and decode the response.
 
-## DeviceModel and ProfileStore
+## DeviceModel and AppProfileManager
 
-`DeviceModel` is the per-device `@MainActor` ObservableObject the SwiftUI views observe. It owns:
+`DeviceModel` is the `@MainActor` object observed by the SwiftUI views. It owns the primary device's telemetry and an `AppProfileManager`.
 
-- The current battery snapshot
-- The current DPI value + range
-- The current SmartShift state
-- A reference to the active `Profile` (global or per-app)
+`AppProfileManager` observes `NSWorkspace.didActivateApplicationNotification` and skips repeated activations of the last applied bundle ID. Its `matchProfile(for:)` method looks for the first matching entry in the ordered list of [app profiles](profiles.html), then the first entry with no bundle IDs. `SettingsStore` persists the list in `app.appProfiles`.
 
-`ProfileStore` holds the profile dictionary keyed by bundle ID and persists to disk. The `NSWorkspace` activation observer lives in `OptuneApp.swift` and calls `DeviceModel.apply(profile)` directly.
+The manager captures a baseline before applying the first profile. It calls the relevant `DeviceModel` setters with `recordPreference: false` to preserve the device's saved preferences. It restores known baseline values when no profile matches or the user disables auto-switching.
 
 ## RemapEngine
 
@@ -74,7 +72,7 @@ A HID++ "long" report (`0x11`) is exactly 20 bytes:
 
 1. The engine asks `ReprogControlsV4.setRemap(button, divert: true)`. This tells the firmware "stop firing the original event, send a divert HID++ packet instead".
 2. The engine subscribes to divert packets via the HID++ transport's notification callback.
-3. When a divert arrives, the engine looks up the current binding (per-app first, global fallback) and calls `fire(action:)`.
+3. When a divert arrives, the engine looks up the control ID in the device's button map and calls `fire(action:)` for the assigned action.
 4. `fire(action:)` posts the synthesized event using whichever primitive matches — `CGEvent` for keystrokes / mouse clicks, `NSEvent.otherEvent + NSApp.postEvent` for media keys.
 
 The engine **never holds** a strong reference to `DeviceModel`. Cycle DPI, Toggle SmartShift, Toggle Scroll Mode all go through `RemapActionDispatcher.shared`, a tiny singleton bridge that `DeviceModel` registers closures into at init time.

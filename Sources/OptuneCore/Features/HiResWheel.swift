@@ -15,26 +15,23 @@ public enum HiResWheelFeature {
         public let rawValue: UInt8
         public init(rawValue: UInt8) { self.rawValue = rawValue }
 
-        public static let invertible    = Capabilities(rawValue: 0x08)
-        public static let hasSwitch     = Capabilities(rawValue: 0x04)
-        public static let hasRatchet    = Capabilities(rawValue: 0x02)
-        public static let hasMultiplier = Capabilities(rawValue: 0x01)
+        public static let invertible = Capabilities(rawValue: 0x08)
+        public static let hasRatchet = Capabilities(rawValue: 0x04)
     }
 
     public struct Mode: Sendable, Equatable, OptionSet {
         public let rawValue: UInt8
         public init(rawValue: UInt8) { self.rawValue = rawValue }
 
-        public static let inverted    = Mode(rawValue: 0x08)
-        public static let target      = Mode(rawValue: 0x04)
-        public static let hiRes       = Mode(rawValue: 0x02)
-        public static let analyticsKB = Mode(rawValue: 0x01)
+        public static let inverted = Mode(rawValue: 0x04)
+        public static let hiRes    = Mode(rawValue: 0x02)
+        /// Wheel movement goes to HID++ instead of scrolling.
+        public static let diverted = Mode(rawValue: 0x01)
     }
 
     public struct Status: Sendable, Equatable {
         public let multiplier: Int
         public let capabilities: Capabilities
-        public let hasSwitchInRatchet: Bool
         public let mode: Mode
         public let isRatchet: Bool
     }
@@ -79,18 +76,13 @@ public enum HiResWheelFeature {
         return (resp.params.first ?? 0) == 1
     }
 
+    /// Engage or release the ratchet. This feature can only report it; the switch belongs to SmartShift.
+    /// Returns false when the device has no such switch.
     @discardableResult
-    public static func setRatchet(
-        on transport: HIDPPTransport,
-        featureIndex: UInt8,
-        engaged: Bool
-    ) async throws -> Bool {
-        let resp = try await transport.sendLong(
-            featureIndex: featureIndex,
-            function: 0x4,
-            params: [engaged ? 1 : 0]
-        )
-        return !resp.isError
+    public static func setRatchet(on transport: HIDPPTransport, engaged: Bool) async throws -> Bool {
+        guard let endpoint = try await SmartShiftFeature.locate(on: transport) else { return false }
+        try await SmartShiftFeature.setMode(on: transport, endpoint: endpoint, mode: engaged ? .ratchet : .freespin)
+        return true
     }
 
     public static func snapshot(on transport: HIDPPTransport) async throws -> Status? {
@@ -102,7 +94,6 @@ public enum HiResWheelFeature {
         return Status(
             multiplier: mult,
             capabilities: caps,
-            hasSwitchInRatchet: caps.contains(.hasSwitch),
             mode: mode,
             isRatchet: ratchet
         )
@@ -126,14 +117,22 @@ public enum PointerSpeedFeature {
         return Double(raw) / 256.0
     }
 
+    /// 8.8 fixed-point encoding of a multiplier, clamped to 0.4...2.0.
+    /// A NaN multiplier would survive max/min and trap the UInt16 conversion;
+    /// non-finite input becomes 1.0x. Rounds to the nearest 1/256 step.
+    public static func fixedPoint(_ multiplier: Double) -> UInt16 {
+        let finite = multiplier.isFinite ? multiplier : 1.0
+        let clamped = max(0.4, min(2.0, finite))
+        return UInt16((clamped * 256.0).rounded())
+    }
+
     @discardableResult
     public static func setSpeed(
         on transport: HIDPPTransport,
         featureIndex: UInt8,
         multiplier: Double
     ) async throws -> Double {
-        let clamped = max(0.4, min(2.0, multiplier))
-        let raw = UInt16(clamped * 256.0)
+        let raw = fixedPoint(multiplier)
         let hi = UInt8((raw >> 8) & 0xFF)
         let lo = UInt8(raw & 0xFF)
         let resp = try await transport.sendLong(

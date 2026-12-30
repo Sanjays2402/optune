@@ -43,11 +43,11 @@ Find the **Back** button (the lower thumb button on an MX Master). Click the dro
 
 Pick **Mission Control**. The change is live — press the thumb button and Mission Control pops up. Optune used a `CGEventTap` to intercept the original button press and a `CGEvent` (or `NSEvent.otherEvent` for media keys) to fire the new one.
 
-## 5. Make it stick to apps
+## 5. Set a different DPI for one app
 
-Settings → **Per-App Profiles** → click **+**. Pick an app (e.g. Final Cut Pro). The profile inherits your global remap; tweak whatever you want, save, and the next time Final Cut comes to the front Optune flips DPI, SmartShift, scroll mode, and bindings to match.
+Open **Settings → App Profiles** and turn on **Apply profile when frontmost app changes**. Click **New profile**, give it a name and select Safari from the installed apps list. Enable **Set DPI**, choose a value and click **Save**.
 
-The flip happens via an `NSWorkspace` activation observer, so there's no polling — it's instant when you Cmd-Tab.
+Switch to Safari to try the new DPI. The thumb button still opens Mission Control. See [Per-app profiles](profiles.html) to set up other apps or a default profile.
 
 ## You're done
 

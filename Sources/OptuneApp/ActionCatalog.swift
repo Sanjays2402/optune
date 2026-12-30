@@ -100,6 +100,14 @@ public final class ActionCatalog: @unchecked Sendable {
             .init(id: "sys.spotlight",   label: "Spotlight Search",     category: .system, action: Self.k(SPACE, cmd), symbol: "magnifyingglass"),
         ]
 
+        rows += [
+            .init(id: "sys.lock",       label: "Lock Screen (⌃⌘Q)",            category: .system, action: Self.k(12, [ctrl, cmd]),  symbol: "lock"),
+            .init(id: "sys.shot",       label: "Screenshot: Whole Screen",     category: .system, action: Self.k(20, [cmd, shift]), symbol: "camera"),
+            .init(id: "sys.shotarea",   label: "Screenshot: Selection",        category: .system, action: Self.k(21, [cmd, shift]), symbol: "camera.viewfinder"),
+            .init(id: "sys.shottools",  label: "Screenshot and Recording",     category: .system, action: Self.k(23, [cmd, shift]), symbol: "record.circle"),
+            .init(id: "sys.emoji",      label: "Emoji & Symbols",              category: .system, action: Self.k(SPACE, [ctrl, cmd]), symbol: "face.smiling"),
+        ]
+
         // Navigation — Mouser's `alt_tab`, `alt_shift_tab`, page nav, space switch.
         // On macOS, app-switcher is ⌘Tab; "previous/next desktop" are ⌃← / ⌃→.
         rows += [
@@ -138,6 +146,17 @@ public final class ActionCatalog: @unchecked Sendable {
             .init(id: "ed.save",   label: "Save (⌘S)",       category: .editing, action: Self.k(ANSI_S, cmd),          symbol: "tray.and.arrow.down"),
             .init(id: "ed.find",   label: "Find (⌘F)",       category: .editing, action: Self.k(ANSI_F, cmd),          symbol: "magnifyingglass"),
             .init(id: "ed.newDoc", label: "New Document (⌘N)", category: .editing, action: Self.k(ANSI_N, cmd),         symbol: "doc.badge.plus"),
+        ]
+
+        rows += [
+            .init(id: "ed.zoomin",   label: "Zoom In (⌘=)",      category: .editing, action: Self.k(24, cmd), symbol: "plus.magnifyingglass"),
+            .init(id: "ed.zoomout",  label: "Zoom Out (⌘-)",     category: .editing, action: Self.k(27, cmd), symbol: "minus.magnifyingglass"),
+            .init(id: "ed.zoom100",  label: "Actual Size (⌘0)",  category: .editing, action: Self.k(29, cmd), symbol: "1.magnifyingglass"),
+            .init(id: "ed.escape",   label: "Escape",            category: .editing, action: Self.k(53),      symbol: "escape"),
+            .init(id: "ed.return",   label: "Return",            category: .editing, action: Self.k(36),      symbol: "return"),
+            .init(id: "nav.minimize", label: "Minimize Window (⌘M)", category: .navigation, action: Self.k(46, cmd), symbol: "minus.square"),
+            .init(id: "nav.hide",     label: "Hide App (⌘H)",        category: .navigation, action: Self.k(4, cmd),  symbol: "eye.slash"),
+            .init(id: "nav.quit",     label: "Quit App (⌘Q)",        category: .navigation, action: Self.k(12, cmd), symbol: "xmark.circle"),
         ]
 
         // Media — Mouser's volume/play/skip. Use proper NSSystemDefined codes
@@ -196,12 +215,13 @@ public final class ActionCatalog: @unchecked Sendable {
         }
     }
 
-    /// Catalog entries grouped by category, preserving insertion order.
-    /// Used by the menu UI so categories land in a predictable order.
-    public var groupedByCategory: [(ActionCatalogEntry.Category, [ActionCatalogEntry])] {
-        ActionCatalogEntry.Category.allCases.compactMap { cat in
-            let items = entries.filter { $0.category == cat }
-            return items.isEmpty ? nil : (cat, items)
+    /// Entries whose name or category contains the query, ignoring case and accents.
+    /// An empty query returns everything.
+    public func matching(_ query: String) -> [ActionCatalogEntry] {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else { return entries }
+        return entries.filter {
+            $0.label.localizedStandardContains(q) || $0.category.rawValue.localizedStandardContains(q)
         }
     }
 }

@@ -64,12 +64,22 @@ final class AutomationController: ObservableObject {
     }
 
     func handle(_ url: URL) {
-        guard urlEnabled, let model, let command = URLCommand.parse(url) else { return }
+        guard urlEnabled else {
+            OptuneLog.write(.info, "url", "ignored optune:// link (links are off)")
+            return
+        }
+        guard let model, let command = URLCommand.parse(url) else {
+            OptuneLog.write(.warning, "url", "rejected optune:// link with unknown or out-of-range action")
+            return
+        }
+        OptuneLog.write(.info, "url", "accepted optune:// link")
         switch command {
         case .dpi(let value):
             model.applyDPI(value)
         case .dpiNext:
             model.cycleDPIPreset()
+        case .dpiPrevious:
+            model.cycleDPIPreviousPreset()
         case .host(let slot):
             model.switchHost(to: UInt8(slot - 1))
         case .smartShift(let mode):
@@ -102,7 +112,7 @@ struct AutomationSection: View {
                     title: "Easy-Switch hotkeys",
                     subtitle: "⌃⌥1, ⌃⌥2 and ⌃⌥3 move your mouse to host 1, 2 or 3 from anywhere."
                 ) {
-                    tile("rectangle.connected.to.line.below", .indigo)
+                    tile("rectangle.connected.to.line.below", .secondary)
                 } trailing: {
                     Toggle("", isOn: Binding(
                         get: { automation.hostHotkeysEnabled },
@@ -115,7 +125,7 @@ struct AutomationSection: View {
                     title: "Allow optune:// links",
                     subtitle: "Lets Shortcuts, scripts and links control the device. Off by default — any web page can open a link."
                 ) {
-                    tile("link", .teal)
+                    tile("link", .secondary)
                 } trailing: {
                     Toggle("", isOn: Binding(
                         get: { automation.urlEnabled },

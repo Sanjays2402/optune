@@ -3,249 +3,360 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Optune — Logitech Options+, minus the account</title>
-  <meta name="description" content="A menu bar app and CLI for Logitech MX mice on macOS. Battery, DPI, SmartShift, button and gesture remapping over HID++. Open source, no login, no telemetry.">
+  <title>Optune — set up your Logitech mouse on a Mac</title>
+  <meta name="description" content="A native macOS menu bar app for Logitech MX mice. Remap buttons and gestures, set DPI and SmartShift, watch the battery. Open source, no account, no telemetry.">
   <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f5f5f6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0e0f11" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Optune — Logitech Options+, minus the account">
-  <meta property="og:description" content="Open-source Logitech MX control for macOS. No login, no telemetry, no background service.">
+  <meta property="og:title" content="Optune — set up your Logitech mouse on a Mac">
+  <meta property="og:description" content="Open-source alternative to Logi Options+. No account, no telemetry, no background service.">
   <meta property="og:image" content="https://sanjays2402.github.io/optune/img/hero-light.png">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="icon" href="docs/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="logo.svg" type="image/svg+xml">
   <style>
     :root {
-      --bg: #f5f2eb; --ink: #1b1915; --muted: #6a655a; --rule: rgba(27,25,21,.15);
-      --accent: #1d3fe0; --code: #ebe7dd; --shadow: 0 1px 2px rgba(27,25,21,.08), 0 28px 50px -30px rgba(27,25,21,.45);
+      --canvas: #f5f5f6; --surface: #fff; --control: #f0f0f2; --border: #e1e1e4; --ink: #131417; --muted: #5d6068;
+      --accent: #c2410c; --accent-soft: #fff1e8; --stage: #e3e4e8; --shadow: 0 1px 2px rgba(19,20,23,.05), 0 24px 60px -32px rgba(19,20,23,.3);
     }
     @media (prefers-color-scheme: dark) {
       :root {
-        --bg: #12110f; --ink: #efeae0; --muted: #9a9488; --rule: rgba(239,234,224,.16);
-        --accent: #7b95ff; --code: #1c1a17; --shadow: 0 1px 2px rgba(0,0,0,.4), 0 28px 50px -30px rgba(0,0,0,.9);
+        --canvas: #0e0f11; --surface: #18191c; --control: #222327; --border: #2e3035; --ink: #f2f2f3; --muted: #9b9ea6;
+        --accent: #ff8a54; --accent-soft: #2a1a11; --stage: #0b0b0b; --shadow: 0 30px 70px -40px #000;
       }
     }
     * { box-sizing: border-box; }
-    html { scroll-behavior: smooth; }
-    body {
-      margin: 0; background: var(--bg); color: var(--ink);
-      font: 400 17px/1.6 Inter, -apple-system, "SF Pro Text", system-ui, sans-serif;
-      -webkit-font-smoothing: antialiased;
-    }
+    html { scroll-behavior: smooth; scroll-padding-top: 80px; }
+    body { margin: 0; background: var(--canvas); color: var(--ink); -webkit-font-smoothing: antialiased;
+      font: 400 17px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif; }
     a { color: inherit; }
-    .wrap { max-width: 1040px; margin: 0 auto; padding: 0 28px; }
-    .mono { font-family: "JetBrains Mono", ui-monospace, monospace; }
-    .serif { font-family: Fraunces, Georgia, serif; }
+    img { max-width: 100%; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+    h1, h2, h3 { letter-spacing: -.025em; line-height: 1.08; margin: 0; text-wrap: balance; }
+    h1 { font-size: clamp(42px, 7vw, 76px); font-weight: 650; letter-spacing: -.04em; }
+    h2 { font-size: clamp(30px, 4.2vw, 46px); font-weight: 650; }
+    h3 { font-size: 19px; font-weight: 600; letter-spacing: -.012em; }
+    p { margin: 0; text-wrap: pretty; }
+    .muted { color: var(--muted); }
+    code, pre, kbd { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
 
-    header.site { display: flex; align-items: baseline; justify-content: space-between; padding: 26px 0 0; }
-    .wordmark { font: 600 24px Fraunces, Georgia, serif; letter-spacing: -.01em; text-decoration: none; }
-    header.site nav { display: flex; gap: 26px; font-size: 15px; }
-    header.site nav a { text-decoration: none; color: var(--muted); }
-    header.site nav a:hover { color: var(--ink); }
-    @media (max-width: 560px) { header.site nav a.opt { display: none; } }
+    header { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--canvas) 82%, transparent);
+      backdrop-filter: saturate(1.6) blur(14px); -webkit-backdrop-filter: saturate(1.6) blur(14px); border-bottom: 1px solid var(--border); }
+    header .wrap { display: flex; align-items: center; height: 60px; gap: 28px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; text-decoration: none; margin-right: auto; }
+    header nav a:not(.btn) { text-decoration: none; color: var(--muted); font-size: 15px; }
+    header nav a:hover { color: var(--ink); }
+    header nav { display: flex; align-items: center; gap: 26px; }
+    @media (max-width: 640px) { header .opt { display: none; } }
 
-    .hero { padding: 88px 0 44px; max-width: 780px; }
-    .meta { font: 500 13px "JetBrains Mono", monospace; color: var(--muted); letter-spacing: .02em; margin: 0 0 22px; }
-    h1 {
-      font: 500 clamp(40px, 6.4vw, 72px)/1.04 Fraunces, Georgia, serif; letter-spacing: -.025em; margin: 0 0 26px;
-      font-variation-settings: "opsz" 144;
-    }
-    h1 i { font-style: italic; color: var(--accent); font-weight: 400; }
-    .hero p.lede { font-size: 20px; line-height: 1.55; color: var(--muted); margin: 0 0 34px; max-width: 640px; }
-    .hero p.lede strong { color: var(--ink); font-weight: 500; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 22px;
+      border-radius: 11px; border: 1px solid var(--border); background: var(--surface); color: var(--ink);
+      font-family: inherit; font-size: 16px; font-weight: 600; line-height: 1; text-decoration: none; cursor: pointer; transition: transform .15s ease-out, filter .15s ease-out; }
+    .btn:hover { filter: brightness(1.06); transform: translateY(-1px); }
+    .btn.primary { background: #c2410c; border-color: #c2410c; color: #fff; }
+    .btn.small { min-height: 34px; padding: 0 14px; font-size: 14px; border-radius: 9px; }
 
-    .actions { display: flex; gap: 22px; align-items: center; flex-wrap: wrap; }
-    .btn {
-      display: inline-block; padding: 12px 22px; border-radius: 8px; background: var(--ink); color: var(--bg);
-      font-weight: 600; font-size: 16px; text-decoration: none;
-    }
-    .btn:hover { opacity: .88; }
-    .textlink { font-weight: 500; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--rule); }
-    .textlink:hover { text-decoration-color: var(--accent); }
-    .cmd { margin-top: 26px; font: 400 14px "JetBrains Mono", monospace; color: var(--muted); }
-    .cmd b { color: var(--ink); font-weight: 500; }
+    .hero { text-align: center; padding: 88px 0 44px; }
+    .pill { display: inline-flex; gap: 8px; align-items: center; padding: 6px 14px; border-radius: 99px; background: var(--accent-soft);
+      color: var(--accent); font-size: 14px; font-weight: 600; text-decoration: none; }
+    .hero h1 { margin: 24px auto 20px; max-width: 16ch; }
+    .hero p { font-size: clamp(18px, 2vw, 21px); color: var(--muted); max-width: 620px; margin: 0 auto 32px; }
+    .actions { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
+    .hero .fine { margin: 16px auto 0; font-size: 14px; }
+    .shot { display: block; width: 100%; height: auto; border-radius: 20px; border: 1px solid var(--border); box-shadow: var(--shadow); background: var(--stage); }
 
-    figure { margin: 0; }
-    figure img { display: block; width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--rule); box-shadow: var(--shadow); }
-    figcaption { margin-top: 14px; font: 400 13px "JetBrains Mono", monospace; color: var(--muted); }
+    section { padding-top: 120px; }
+    .head { max-width: 640px; margin-bottom: 36px; }
+    .head p { margin-top: 14px; font-size: 19px; color: var(--muted); }
 
-    section { padding-top: 96px; }
-    .label { font: 500 13px "JetBrains Mono", monospace; color: var(--accent); letter-spacing: .04em; }
-    h2 { font: 500 clamp(30px, 4vw, 42px)/1.12 Fraunces, Georgia, serif; letter-spacing: -.02em; margin: 10px 0 36px; max-width: 640px; }
+    .tabs { display: inline-flex; gap: 4px; padding: 4px; border-radius: 13px; background: var(--control); border: 1px solid var(--border); margin-bottom: 18px; max-width: 100%; overflow-x: auto; }
+    .tabs button { border: 0; background: none; color: var(--muted); font-family: inherit; font-size: 15px; font-weight: 600; min-height: 38px; padding: 0 18px; border-radius: 9px; cursor: pointer; white-space: nowrap; }
+    .tabs button[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.14); }
+    .stage { border-radius: 20px; border: 1px solid var(--border); background: var(--stage); box-shadow: var(--shadow); aspect-ratio: 2480 / 1720; overflow: hidden; }
+    .stage picture, .stage img { display: block; width: 100%; height: 100%; object-fit: contain; }
+    .stage [role="tabpanel"] { height: 100%; animation: fade .25s ease-out; }
+    .stage [hidden] { display: none; }
+    @keyframes fade { from { opacity: 0; } }
+    .caption { margin-top: 14px; color: var(--muted); font-size: 15px; min-height: 2.6em; }
 
-    .rows { border-top: 1px solid var(--rule); }
-    .row { display: grid; grid-template-columns: 170px 1fr 200px; gap: 28px; padding: 22px 0; border-bottom: 1px solid var(--rule); align-items: baseline; }
-    .row h3 { margin: 0; font: 600 18px Fraunces, Georgia, serif; }
-    .row p { margin: 0; color: var(--muted); }
-    .row code { font: 400 13px "JetBrains Mono", monospace; color: var(--muted); text-align: right; white-space: nowrap; }
-    @media (max-width: 700px) {
-      .row { grid-template-columns: 1fr; gap: 6px; }
-      .row code { text-align: left; }
-    }
+    .bento { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px; }
+    .card { grid-column: span 3; background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 28px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+    .card.third { grid-column: span 2; }
+    .card .demo { margin-top: auto; padding-top: 20px; }
+    @media (max-width: 860px) { .card, .card.third { grid-column: 1 / -1; } }
 
-    .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 40px; }
-    .facts h3 { margin: 0 0 8px; font: 600 18px Fraunces, Georgia, serif; }
-    .facts p { margin: 0; color: var(--muted); }
-    .facts code, p code { font: 400 14px "JetBrains Mono", monospace; background: var(--code); padding: 1px 6px; border-radius: 4px; color: var(--ink); }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip { min-height: 38px; padding: 0 15px; border-radius: 99px; border: 1px solid var(--border); background: var(--control); color: var(--ink); font-family: inherit; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; }
+    .chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+    .readout { font-size: 52px; font-weight: 650; letter-spacing: -.04em; font-variant-numeric: tabular-nums; line-height: 1; margin-bottom: 14px; }
+    .readout small { font-size: 18px; color: var(--muted); font-weight: 500; letter-spacing: 0; margin-left: 6px; }
+    .bar { height: 6px; border-radius: 6px; background: var(--control); overflow: hidden; margin-bottom: 18px; }
+    .bar i { display: block; height: 100%; width: 20%; background: var(--accent); border-radius: 6px; transition: width .25s ease-out; }
 
-    .two { display: grid; grid-template-columns: 1.15fr 1fr; gap: 28px; align-items: start; }
-    .stack { display: grid; gap: 28px; }
-    @media (max-width: 800px) { .two { grid-template-columns: 1fr; } }
+    .pad { display: grid; grid-template-columns: repeat(3, 56px); grid-template-rows: repeat(3, 56px); gap: 8px; justify-content: center; }
+    .pad button { border-radius: 14px; border: 1px solid var(--border); background: var(--control); color: var(--ink); font-size: 20px; cursor: pointer; }
+    .pad button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--canvas); }
+    .result { text-align: center; margin-top: 14px; font-weight: 600; }
 
-    .devices { columns: 3 220px; column-gap: 40px; font: 400 15px/2 "JetBrains Mono", monospace; list-style: none; padding: 0; margin: 0 0 22px; }
-    .devices li::before { content: "— "; color: var(--muted); }
+    .ring { width: 104px; height: 104px; border-radius: 50%; background: conic-gradient(#2f9e6a 78%, var(--control) 0); display: grid; place-items: center; }
+    .ring b { width: 86px; height: 86px; border-radius: 50%; background: var(--surface); display: grid; place-items: center; font-size: 26px; font-variant-numeric: tabular-nums; }
+    .row { display: flex; align-items: center; gap: 20px; }
 
-    pre {
-      margin: 0; padding: 22px 24px; border-radius: 10px; background: var(--code); border: 1px solid var(--rule);
-      font: 400 14.5px/1.75 "JetBrains Mono", monospace; overflow-x: auto;
-    }
-    pre .p { color: var(--muted); }
-    pre .o { color: var(--accent); }
+    .lines { list-style: none; margin: 0; padding: 0; }
+    .lines li { display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-top: 1px solid var(--border); font-size: 15px; }
+    .lines span:last-child { color: var(--muted); text-align: right; }
 
-    ol.steps { margin: 0; padding: 0; list-style: none; counter-reset: s; display: grid; gap: 30px; max-width: 720px; }
-    ol.steps li { counter-increment: s; padding-left: 52px; position: relative; }
-    ol.steps li::before { content: counter(s); position: absolute; left: 0; top: -2px; font: 500 28px Fraunces, serif; color: var(--accent); }
-    ol.steps h3 { margin: 0 0 6px; font: 600 18px Fraunces, serif; }
-    ol.steps p { margin: 0 0 10px; color: var(--muted); }
+    .devices { display: flex; flex-wrap: wrap; gap: 10px; padding: 0; margin: 0 0 20px; list-style: none; }
+    .devices li { padding: 10px 18px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); font-weight: 600; font-size: 15px; }
 
-    footer { margin-top: 110px; padding: 28px 0 56px; border-top: 1px solid var(--rule); display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; color: var(--muted); font-size: 14px; }
-    footer nav { display: flex; gap: 22px; flex-wrap: wrap; }
-    footer a { text-decoration: none; } footer a:hover { color: var(--ink); }
+    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: stretch; }
+    @media (max-width: 860px) { .two { grid-template-columns: 1fr; } }
+    pre { margin: 0; overflow-x: auto; font-size: 14px; line-height: 1.9; padding: 18px 20px; background: #101114; color: #e8e8ea; border-radius: 12px; border: 1px solid #2e3035; }
+    pre .c { color: #8b8f98; }
+    .install pre { margin: 6px 0 4px; }
+    ol { padding-left: 20px; margin: 4px 0 0; color: var(--muted); }
+    ol li { margin-bottom: 8px; }
+    ol strong { color: var(--ink); font-weight: 600; }
+
+    .end { text-align: center; }
+    .end h2 { margin-bottom: 26px; }
+    footer { margin-top: 120px; border-top: 1px solid var(--border); padding: 36px 0 56px; color: var(--muted); font-size: 14px; }
+    footer nav { display: flex; flex-wrap: wrap; gap: 20px; margin-bottom: 18px; }
+    footer nav a { text-decoration: none; } footer nav a:hover { color: var(--ink); }
+
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
   </style>
 </head>
 <body>
-<div class="wrap">
 
-  <header class="site">
-    <a class="wordmark" href="#">Optune</a>
-    <nav>
-      <a class="opt" href="#what">Features</a>
+<header>
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="logo.svg" width="30" height="30" alt="">Optune</a>
+    <nav aria-label="Main">
+      <a class="opt" href="#app">The app</a>
+      <a class="opt" href="#features">Features</a>
       <a class="opt" href="#devices">Devices</a>
       <a href="docs/">Docs</a>
-      <a href="https://github.com/Sanjays2402/optune">GitHub</a>
+      <a class="opt" href="https://github.com/Sanjays2402/optune">GitHub</a>
+      <a class="btn small primary" href="#install">Get Optune</a>
     </nav>
-  </header>
+  </div>
+</header>
+
+<main class="wrap" id="top">
 
   <div class="hero">
-    <p class="meta">v0.9.0 · macOS 15+ · universal · GPL-3.0</p>
-    <h1>Logitech Options+, <i>minus the account.</i></h1>
-    <p class="lede">Optune is a menu bar app and command-line tool for Logitech MX mice. It reads the battery, sets DPI and SmartShift, and remaps buttons and gestures — straight over HID++. <strong>No login, no telemetry, no background service.</strong></p>
+    <a class="pill" href="https://github.com/Sanjays2402/optune/releases/latest">Version 0.13.0 is out →</a>
+    <h1>Your Logitech mouse, without the baggage.</h1>
+    <p>A small native Mac app for buttons, gestures, DPI, SmartShift and battery. No account, no telemetry, no background service.</p>
     <div class="actions">
-      <a class="btn" href="https://github.com/Sanjays2402/optune/releases/latest">Download for macOS</a>
-      <a class="textlink" href="https://github.com/Sanjays2402/optune">Read the source</a>
+      <a class="btn primary" href="https://github.com/Sanjays2402/optune/releases/latest">Download for macOS</a>
+      <button class="btn" type="button" data-copy="brew install --cask sanjays2402/optune/optune">Copy Homebrew command</button>
     </div>
-    <div class="cmd">or <b>brew install --cask sanjays2402/optune/optune</b></div>
+    <p class="fine">Free and open source · macOS 15 or later · Apple silicon and Intel</p>
   </div>
 
-  <figure>
-    <img src="img/hero-light.png" alt="The Optune menu bar dropdown next to the Devices settings pane, showing battery trend and DPI stages" width="2000" height="700">
-    <figcaption>Fig. 1 — menu bar dropdown and the Devices pane, MX Master 3S.</figcaption>
-  </figure>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="img/hero-dark.png">
+    <img class="shot" src="img/hero-light.png" alt="The Optune menu next to its Devices page, with battery, DPI and SmartShift of an MX Master 3S" width="3200" height="1400">
+  </picture>
 
-  <section id="what">
-    <div class="label">01 — What it does</div>
-    <h2>The parts of Options+ you actually use.</h2>
-    <div class="rows">
-      <div class="row"><h3>Battery</h3><p>Live level and charge state, 14 days of history, drain rate and a time-remaining estimate. Low-battery alert threshold is set per device.</p><code>0x1004</code></div>
-      <div class="row"><h3>DPI</h3><p>Slider for the full range, plus up to six saved stages you can click in the menu bar, cycle from a button, or step through with ⌃⌥D.</p><code>0x2201</code></div>
-      <div class="row"><h3>SmartShift</h3><p>Toggle and sensitivity for the ratchet/free-spin wheel, and the hi-res and thumb-wheel settings alongside it.</p><code>0x2111 · 0x2121 · 0x2150</code></div>
-      <div class="row"><h3>Buttons</h3><p>Click a control on an illustrated mouse — or press the real button to find it — and rebind it to any shortcut you record, a media key, Mission Control, an app, or a shell command.</p><code>0x1B04</code></div>
-      <div class="row"><h3>Gestures</h3><p>Hold the gesture button and swipe up, down, left or right — four more actions, one per direction. A plain press still does its own thing.</p><code>0x1B04 raw XY</code></div>
-      <div class="row"><h3>Profiles</h3><p>DPI and SmartShift follow whichever app is in front.</p><code>—</code></div>
-      <div class="row"><h3>Hosts</h3><p>See paired Easy-Switch hosts and jump between them.</p><code>0x1814</code></div>
+  <section id="app">
+    <div class="head">
+      <h2>Everything on one quiet screen.</h2>
+      <p>Look around. Light and dark follow your system.</p>
     </div>
+    <div class="tabs" role="tablist" aria-label="Screens">
+      <button role="tab" id="t-buttons" aria-controls="p-buttons" aria-selected="true">Buttons</button>
+      <button role="tab" id="t-pointer" aria-controls="p-pointer" aria-selected="false" tabindex="-1">Pointer</button>
+      <button role="tab" id="t-battery" aria-controls="p-battery" aria-selected="false" tabindex="-1">Battery</button>
+      <button role="tab" id="t-menu" aria-controls="p-menu" aria-selected="false" tabindex="-1">Menu bar</button>
+    </div>
+    <div class="stage">
+      <div role="tabpanel" id="p-buttons" aria-labelledby="t-buttons" data-caption="Click a control on the mouse, or press it on the real one, then choose what it does.">
+        <picture><source media="(prefers-color-scheme: dark)" srcset="img/buttons-dark.png"><img src="img/buttons-light.png" alt="Buttons page: a photo of the mouse with a callout for each control"></picture>
+      </div>
+      <div role="tabpanel" id="p-pointer" aria-labelledby="t-pointer" data-caption="Set the sensitivity, keep your DPI stages and tune SmartShift." hidden>
+        <picture><source media="(prefers-color-scheme: dark)" srcset="img/pointer-dark.png"><img src="img/pointer-light.png" alt="Pointer page: sensitivity, DPI stages and SmartShift" loading="lazy"></picture>
+      </div>
+      <div role="tabpanel" id="p-battery" aria-labelledby="t-battery" data-caption="See the trend, the drain rate and how long is left. Set the alert level per device." hidden>
+        <picture><source media="(prefers-color-scheme: dark)" srcset="img/battery-dark.png"><img src="img/battery-light.png" alt="Devices page with the battery trend chart" loading="lazy"></picture>
+      </div>
+      <div role="tabpanel" id="p-menu" aria-labelledby="t-menu" data-caption="The things you check often are one click away in the menu bar." hidden>
+        <picture><source media="(prefers-color-scheme: dark)" srcset="img/menu-dark.png"><img src="img/menu-light.png" alt="The Optune menu bar dropdown" loading="lazy"></picture>
+      </div>
+    </div>
+    <p class="caption" id="caption" aria-live="polite">Click a control on the mouse, or press it on the real one, then choose what it does.</p>
   </section>
 
-  <section>
-    <div class="label">02 — Under the hood</div>
-    <h2>Small, boring, and out of your way.</h2>
-    <div class="facts">
-      <div><h3>No daemon</h3><p>Optune only runs while the menu bar app is open. It polls your device about once a minute over IOKit HIDManager — no kernel extension, no helper tool, no launch agent unless you ask for launch-at-login.</p></div>
-      <div><h3>Quiet on the network</h3><p>The one request it makes is an optional update check to <code>api.github.com</code> for the latest release. Nothing about your devices leaves the machine.</p></div>
-      <div><h3>Plain files</h3><p>Your settings live in one JSON file, <code>~/Library/Application Support/Optune/settings.json</code>. Export and import are in the File menu.</p></div>
+  <section id="features">
+    <div class="head">
+      <h2>Try the controls.</h2>
+      <p>These are demos on this page. Nothing here talks to your mouse.</p>
     </div>
-  </section>
-
-  <section>
-    <div class="label">03 — In use</div>
-    <h2>Settings, and a way to see where the battery went.</h2>
-    <div class="two">
-      <figure>
-        <img src="img/pointer-light.png" alt="Pointer settings with sensitivity slider, DPI stages and SmartShift" loading="lazy">
-        <figcaption>Fig. 2 — Pointer: sensitivity, saved DPI stages, SmartShift.</figcaption>
-      </figure>
-      <div class="stack">
-        <figure>
-          <img src="img/battery-dark.png" alt="Battery trend chart with drain rate and time remaining" loading="lazy">
-          <figcaption>Fig. 3 — Battery trend over 7 days.</figcaption>
-        </figure>
-        <figure>
-          <img src="img/buttons-dark.png" alt="Button remapping with four gesture swipe directions" loading="lazy">
-          <figcaption>Fig. 4 — Buttons: click a control on the mouse, choose its action.</figcaption>
-        </figure>
+    <div class="bento">
+      <div class="card">
+        <h3>DPI stages</h3>
+        <p class="muted">Keep up to six. Switch from the menu bar, a mouse button, or <kbd>⌃⌥D</kbd>.</p>
+        <div class="demo">
+          <div class="readout" aria-live="polite"><span id="dpi">1600</span><small>dpi</small></div>
+          <div class="bar"><i id="dpibar"></i></div>
+          <div class="chips" id="stages" role="group" aria-label="DPI stages">
+            <button class="chip" type="button" aria-pressed="false">800</button>
+            <button class="chip" type="button" aria-pressed="true">1600</button>
+            <button class="chip" type="button" aria-pressed="false">3200</button>
+            <button class="chip" type="button" aria-pressed="false">4000</button>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Gestures</h3>
+        <p class="muted">Hold the thumb button and swipe. Each direction has its own action.</p>
+        <div class="demo">
+          <div class="pad" id="pad" role="group" aria-label="Swipe direction">
+            <span></span><button type="button" aria-label="Swipe up" aria-pressed="true" data-action="Mission Control">↑</button><span></span>
+            <button type="button" aria-label="Swipe left" aria-pressed="false" data-action="Previous Space">←</button><button type="button" aria-label="Press" aria-pressed="false" data-action="Show Desktop">●</button><button type="button" aria-label="Swipe right" aria-pressed="false" data-action="Next Space">→</button>
+            <span></span><button type="button" aria-label="Swipe down" aria-pressed="false" data-action="Show Desktop">↓</button><span></span>
+          </div>
+          <p class="result" id="action" aria-live="polite">Mission Control</p>
+        </div>
+      </div>
+      <div class="card third">
+        <h3>Battery</h3>
+        <p class="muted">Two weeks of history and a low-battery alert.</p>
+        <div class="demo row"><div class="ring" role="img" aria-label="78 percent"><b>78</b></div><p class="muted">About 3 days<br>left</p></div>
+      </div>
+      <div class="card third">
+        <h3>Buttons</h3>
+        <p class="muted">Give any button a job.</p>
+        <ul class="lines demo"><li><span>Shortcut</span><span>⇧⌘4</span></li><li><span>Media</span><span>Play / Pause</span></li><li><span>App</span><span>Terminal</span></li></ul>
+      </div>
+      <div class="card third">
+        <h3>Per-app profiles</h3>
+        <p class="muted">Pointer and wheel settings follow the app in front, and return when you leave.</p>
+        <ul class="lines demo"><li><span>Design app</span><span>800 dpi</span></li><li><span>Editor</span><span>Free spin</span></li><li><span>Everywhere else</span><span>1600 dpi</span></li></ul>
+      </div>
+      <div class="card">
+        <h3>Private by design</h3>
+        <p class="muted">No login and no analytics. The one network request is an update check with GitHub. Your settings are a JSON file on your Mac that you can export.</p>
+      </div>
+      <div class="card">
+        <h3>Scriptable</h3>
+        <p class="muted">The <code>optune</code> command ships inside the app, and <code>optune://</code> links work with Shortcuts.</p>
+        <div class="demo"><pre>optune battery
+optune dpi --value 1600
+optune smartshift --enable --threshold 20</pre></div>
       </div>
     </div>
   </section>
 
   <section id="devices">
-    <div class="label">04 — Supported devices</div>
-    <h2>Nine mice today.</h2>
+    <div class="head">
+      <h2>Made for the MX family.</h2>
+      <p>Optune asks each device what it can do, so newer models that speak HID++ 2.0 should work too.</p>
+    </div>
     <ul class="devices">
-      <li>MX Master 4</li><li>MX Master 3S</li><li>MX Master 3</li>
-      <li>MX Master 2S</li><li>MX Master</li><li>MX Vertical</li>
-      <li>MX Anywhere 3S</li><li>MX Anywhere 3</li><li>MX Anywhere 2S</li>
+      <li>MX Master 4</li><li>MX Master 3S</li><li>MX Master 3</li><li>MX Master 2S</li><li>MX Master</li>
+      <li>MX Anywhere 3S</li><li>MX Anywhere 3</li><li>MX Anywhere 2S</li><li>MX Vertical</li>
     </ul>
-    <p style="color:var(--muted);max-width:640px;margin:0">Keyboard features (backlight, Fn-lock) exist in the core, but keyboards aren’t in the device list yet. Something missing? Run <code>optune devices --json --all</code> and open an issue — adding a device is a one-file change to <code>devices.json</code>.</p>
+    <p class="muted">Connect over Bluetooth or a cable. Logi Bolt and Unifying receivers are not supported yet.</p>
   </section>
 
-  <section>
-    <div class="label">05 — From the terminal</div>
-    <h2>Everything the app does, scriptable.</h2>
-<pre><span class="p">$</span> optune battery
-<span class="o">MX Master 3S — 78%, discharging (Bluetooth)</span>
-
-<span class="p">$</span> optune dpi 6400
-<span class="o">MX Master 3S — applied 6400 dpi</span>
-
-<span class="p">$</span> optune smartshift --off
-<span class="o">MX Master 3S — SmartShift disabled</span>
-
-<span class="p">$</span> optune devices --json</pre>
-  </section>
-
-  <section id="install">
-    <div class="label">06 — Install</div>
-    <h2>Two ways, about a minute.</h2>
-    <ol class="steps">
-      <li>
+  <section id="install" class="install">
+    <div class="head"><h2>Installed in a minute.</h2></div>
+    <div class="two">
+      <div class="card">
         <h3>Homebrew</h3>
-        <p>Keeps you on the latest release.</p>
-<pre><span class="p">$</span> brew tap sanjays2402/optune
-<span class="p">$</span> brew install --cask optune</pre>
-      </li>
-      <li>
-        <h3>Or the DMG</h3>
-        <p>Download it from <a href="https://github.com/Sanjays2402/optune/releases/latest">GitHub Releases</a> and drag Optune to Applications. The build is ad-hoc signed, so the first launch needs right-click → Open.</p>
-      </li>
-      <li>
-        <h3>Grant two permissions</h3>
-        <p>Input Monitoring lets Optune talk to the device. Accessibility is only needed for remaps that send keystrokes. macOS asks the first time each is needed.</p>
-      </li>
-    </ol>
+        <pre>brew tap sanjays2402/optune
+brew install --cask optune</pre>
+        <div><button class="btn small" type="button" data-copy="brew tap sanjays2402/optune && brew install --cask optune">Copy commands</button></div>
+      </div>
+      <div class="card">
+        <h3>Or download it</h3>
+        <ol>
+          <li>Get the DMG from <a href="https://github.com/Sanjays2402/optune/releases/latest">GitHub Releases</a> and drag Optune to Applications.</li>
+          <li>The app is not notarised: allow it under <strong>System Settings → Privacy &amp; Security → Open Anyway</strong>.</li>
+          <li>Grant <strong>Input Monitoring</strong> to talk to the mouse, and <strong>Accessibility</strong> if buttons should press keys.</li>
+        </ol>
+      </div>
+    </div>
   </section>
 
-  <footer>
-    <span>Free software, GPL-3.0-or-later. Made by Sanjay Santhanam.<br>Optune is independent and not affiliated with or endorsed by Logitech or Apple. Logitech, MX Master, Options+ and other names are trademarks of their owners.</span>
-    <nav>
-      <a href="docs/privacy.html">Privacy</a>
-      <a href="docs/terms.html">Terms</a>
-      <a href="docs/trademarks.html">Trademarks</a>
-      <a href="docs/third-party-notices.html">Notices</a>
+  <section class="end">
+    <h2>Give your mouse a calmer home.</h2>
+    <div class="actions">
+      <a class="btn primary" href="https://github.com/Sanjays2402/optune/releases/latest">Download for macOS</a>
+      <a class="btn" href="https://github.com/Sanjays2402/optune">View the source</a>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <nav aria-label="Footer">
       <a href="docs/">Docs</a>
       <a href="https://github.com/Sanjays2402/optune/releases">Releases</a>
       <a href="https://github.com/Sanjays2402/optune/blob/main/CHANGELOG.md">Changelog</a>
       <a href="https://github.com/Sanjays2402/optune/issues">Issues</a>
+      <a href="docs/privacy.html">Privacy</a>
+      <a href="docs/terms.html">Terms</a>
+      <a href="docs/trademarks.html">Trademarks</a>
+      <a href="docs/third-party-notices.html">Notices</a>
     </nav>
-  </footer>
+    <p>Free software, GPL-3.0-or-later. Made by Sanjay Santhanam. Screens show sample data. Mouse photo by <a href="https://commons.wikimedia.org/wiki/File:Logitech_MX_Master_3S_HS09.jpg">Hayden Schiff</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, background and logo removed. Optune is independent and not affiliated with or endorsed by Logitech or Apple.</p>
+  </div>
+</footer>
 
-</div>
+<script>
+  const tabs = [...document.querySelectorAll('[role=tab]')];
+  function select(tab) {
+    for (const t of tabs) {
+      const on = t === tab;
+      t.setAttribute('aria-selected', on);
+      t.tabIndex = on ? 0 : -1;
+      const panel = document.getElementById(t.getAttribute('aria-controls'));
+      panel.hidden = !on;
+      if (on) document.getElementById('caption').textContent = panel.dataset.caption;
+    }
+  }
+  tabs.forEach((t, i) => {
+    t.addEventListener('click', () => select(t));
+    t.addEventListener('keydown', e => {
+      const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      if (!step) return;
+      e.preventDefault();
+      const next = tabs[(i + step + tabs.length) % tabs.length];
+      select(next); next.focus();
+    });
+  });
+
+  function press(group, button) {
+    group.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === button));
+  }
+  const stages = document.getElementById('stages');
+  stages.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    press(stages, b);
+    document.getElementById('dpi').textContent = b.textContent;
+    document.getElementById('dpibar').style.width = (b.textContent / 80) + '%';
+  });
+  const pad = document.getElementById('pad');
+  pad.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    press(pad, b);
+    document.getElementById('action').textContent = b.dataset.action;
+  });
+
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    const label = b.textContent;
+    try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'Copied'; }
+    catch { b.textContent = b.dataset.copy; }
+    setTimeout(() => b.textContent = label, 2000);
+  }));
+</script>
 </body>
 </html>

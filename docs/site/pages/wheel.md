@@ -32,6 +32,8 @@ A second action, **Toggle SmartShift**, enables/disables SmartShift itself. Usef
 
 Settings → **Wheel** has a slider for `threshold`. The slider is mapped non-linearly so the useful 30–80 range gets most of the travel. Hover the slider for a live preview — Optune writes the value, lets you flick the wheel, then restores the previous value when you release.
 
+Toggling SmartShift from the menu bar, a button or `optune://smartshift/on|off` keeps the threshold the wheel is using. The saved mode and threshold are re-applied on reconnect when **Settings → General → On reconnect → Restore saved settings** is on.
+
 ## Wheel ratchet mode (`0x2150`)
 
 For devices that have a **HiResScroll / RatchetSwitch** feature in addition to SmartShift, Optune wires up the same UI but writes through `0x2150` instead. The two features are mutually exclusive on a single wheel — `DeviceRegistry` knows which one each model exposes.

@@ -9,10 +9,10 @@ struct Optune: AsyncParsableCommand {
         abstract: "Configure Logitech devices on macOS — Logitech Options+ alternative.",
         version: OptuneCore.Optune.version,
         subcommands: [
-            Devices.self, Doctor.self,
+            Devices.self, Doctor.self, StatusCommand.self,
             Battery.self, DPICommand.self, SmartShiftCommand.self, ButtonsCommand.self,
             FirmwareCommand.self, NameCommand.self, HostCommand.self, ProfileCommand.self,
-            WheelCommand.self, SpeedCommand.self, ThumbWheelCommand.self, ResetCommand.self,
+            WheelCommand.self, SpeedCommand.self, ThumbWheelCommand.self,
             MonitorCommand.self, ExportCommand.self, ReportRateCommand.self
         ]
     )
@@ -22,6 +22,7 @@ struct Optune: AsyncParsableCommand {
 
 enum CLIError: Error, CustomStringConvertible {
     case noMatchingDevice
+    case pidNotFound(String)
     case openFailed(String)
     case featureMissing(String)
 
@@ -29,6 +30,8 @@ enum CLIError: Error, CustomStringConvertible {
         switch self {
         case .noMatchingDevice:
             return "no matching Logitech device found"
+        case .pidNotFound(let pid):
+            return "no Logitech device with PID \(pid) found"
         case .openFailed(let inner):
             return "could not open HID++ transport: \(inner)"
         case .featureMissing(let name):
@@ -38,12 +41,19 @@ enum CLIError: Error, CustomStringConvertible {
 }
 
 enum CLISupport {
-    /// Resolve the target device from `--pid` (hex) or fall back to MX Master 3S.
+    /// Resolve the target device from `--pid` (hex) or take the best known one that is connected.
     static func resolveDevice(pid: String?) throws -> LogitechDevice {
         let raw = HIDEnumerator.logitechDevices()
         if let pid {
-            let normalized = pid.replacingOccurrences(of: "0x", with: "")
-            guard let value = Int(normalized, radix: 16) else {
+            // An explicit --pid must match that device or fail. Falling
+            // through to the default device meant `optune reset --pid 0x1234`
+            // factory-reset whatever mouse happened to be connected.
+            var normalized = pid.trimmingCharacters(in: .whitespaces).lowercased()
+            if normalized.hasPrefix("0x") { normalized.removeFirst(2) }
+            guard !normalized.isEmpty,
+                  normalized.allSatisfy({ $0.isHexDigit }),
+                  let value = Int(normalized, radix: 16),
+                  value <= 0xFFFF else {
                 throw ValidationError("Invalid --pid '\(pid)' (expected hex like 0xB034).")
             }
             if let match = raw.first(where: { $0.productID == value && $0.speaksHIDPP }) {
@@ -52,16 +62,9 @@ enum CLISupport {
             if let match = raw.first(where: { $0.productID == value }) {
                 return match
             }
+            throw CLIError.pidNotFound(pid)
         }
-        if let match = raw.first(where: { $0.isMXMaster3S && $0.speaksHIDPP }) {
-            return match
-        }
-        if let match = raw.first(where: { DeviceRegistry.descriptor(for: $0) != nil && $0.speaksHIDPP }) {
-            return match
-        }
-        if let match = raw.first(where: { $0.speaksHIDPP }) {
-            return match
-        }
+        if let match = DeviceRegistry.configurable(in: raw).first ?? raw.first(where: \.speaksHIDPP) { return match }
         throw CLIError.noMatchingDevice
     }
 
@@ -101,13 +104,9 @@ struct Battery: AsyncParsableCommand {
         let transport = try CLISupport.openTransport(for: device)
         defer { transport.close() }
 
-        let lookup = try await RootFeature.getFeature(on: transport, featureID: UnifiedBatteryFeature.id)
-        guard lookup.isPresent else { throw CLIError.featureMissing("UnifiedBattery (0x1004)") }
-
-        let status = try await UnifiedBatteryFeature.getStatus(
-            on: transport,
-            featureIndex: lookup.featureIndex
-        )
+        guard let status = try await BatteryReader.read(on: transport) else {
+            throw CLIError.featureMissing("Battery (0x1004 or 0x1000)")
+        }
 
         if json {
             try CLISupport.writeJSON([
@@ -115,9 +114,7 @@ struct Battery: AsyncParsableCommand {
                 "productId": String(format: "0x%04X", device.productID),
                 "percent": status.percent,
                 "chargingState": "\(status.chargingState)",
-                "externalPower": status.externalPower,
-                "featureIndex": String(format: "0x%02X", lookup.featureIndex),
-                "featureVersion": lookup.featureVersion
+                "externalPower": status.externalPower
             ])
             return
         }
@@ -158,8 +155,7 @@ struct DPICommand: AsyncParsableCommand {
         let snapshot = try await AdjustableDPIFeature.snapshot(on: transport)
 
         if let target = value {
-            let descriptor = DeviceRegistry.descriptor(for: device)
-            let clamped = DeviceRegistry.clampDPI(target, for: descriptor)
+            let clamped = AdjustableDPIFeature.clamp(target, reported: snapshot.range, device: device)
             let lookup = try await RootFeature.getFeature(on: transport, featureID: AdjustableDPIFeature.id)
             let applied = try await AdjustableDPIFeature.setDPI(
                 on: transport,
@@ -232,33 +228,63 @@ struct SmartShiftCommand: AsyncParsableCommand {
     @Flag(name: .shortAndLong, help: "Output JSON instead of human-readable.")
     var json: Bool = false
 
+    func validate() throws {
+        if enable && disable {
+            throw ValidationError("Pass only one of --enable and --disable.")
+        }
+        if threshold != nil && !enable {
+            throw ValidationError("--threshold only does something together with --enable.")
+        }
+        if let threshold, threshold < 1 || threshold > 50 {
+            throw ValidationError("--threshold must be 1...50 (got \(threshold)).")
+        }
+    }
+
     func run() async throws {
         let device = try CLISupport.resolveDevice(pid: pid)
         let transport = try CLISupport.openTransport(for: device)
         defer { transport.close() }
 
-        let lookup = try await RootFeature.getFeature(on: transport, featureID: SmartShiftFeature.id)
-        guard lookup.isPresent else {
-            throw CLIError.featureMissing("SmartShift Enhanced (0x2111)")
+        guard let endpoint = try await SmartShiftFeature.locate(on: transport) else {
+            throw CLIError.featureMissing("SmartShift (0x2111 or 0x2110)")
         }
 
         if enable || disable {
-            let target = threshold ?? 25
-            let status = try await SmartShiftFeature.setStatus(
-                on: transport,
-                featureIndex: lookup.featureIndex,
-                mode: .ratchet,
-                enabled: enable,
-                threshold: target
-            )
-            print("SmartShift \(status.smartShiftEnabled ? "ON" : "OFF") · \(status.thresholdLabel)")
+            let status: SmartShiftFeature.Status
+            if enable, threshold == nil {
+                // Keep the threshold the wheel is using instead of resetting it to 25.
+                let current = try await SmartShiftFeature.getStatus(on: transport, endpoint: endpoint)
+                let kept = (1...50).contains(current.autoDisengage) ? current.autoDisengage : current.defaultThreshold
+                status = try await SmartShiftFeature.setStatus(
+                    on: transport,
+                    endpoint: endpoint,
+                    enabled: true,
+                    threshold: kept
+                )
+            } else {
+                status = try await SmartShiftFeature.setStatus(
+                    on: transport,
+                    endpoint: endpoint,
+                    enabled: enable,
+                    threshold: threshold ?? 25
+                )
+            }
+            if json {
+                try CLISupport.writeJSON([
+                    "device": device.displayName,
+                    "productId": String(format: "0x%04X", device.productID),
+                    "mode": status.mode.description,
+                    "smartShiftEnabled": status.smartShiftEnabled,
+                    "autoDisengage": status.autoDisengage,
+                    "defaultThreshold": status.defaultThreshold
+                ])
+                return
+            }
+            print("\(device.displayName) — SmartShift \(status.smartShiftEnabled ? "ON" : "OFF") · \(status.thresholdLabel)")
             return
         }
 
-        let status = try await SmartShiftFeature.getStatus(
-            on: transport,
-            featureIndex: lookup.featureIndex
-        )
+        let status = try await SmartShiftFeature.getStatus(on: transport, endpoint: endpoint)
 
         if json {
             try CLISupport.writeJSON([
@@ -425,6 +451,8 @@ struct Doctor: AsyncParsableCommand {
             print("✓ \(devices.count) Logitech HID interface\(devices.count == 1 ? "" : "s") visible")
         }
 
+        print(DeviceRegistry.isBundled ? "✓ device list: loaded" : "⚠ device list: file missing, using the built-in copy")
+
         let recognized = devices.compactMap { DeviceRegistry.descriptor(for: $0) }
         if recognized.isEmpty {
             print("✗ No devices matched a built-in descriptor (\(DeviceRegistry.all.count) descriptors registered).")
@@ -434,16 +462,14 @@ struct Doctor: AsyncParsableCommand {
             }
         }
 
-        let hidppCapable = devices.filter {
-            DeviceRegistry.descriptor(for: $0) != nil || $0.speaksHIDPP
-        }
+        let hidppCapable = DeviceRegistry.configurable(in: devices)
         if hidppCapable.isEmpty {
-            print("✗ No HID++-capable interface visible.")
+            print("✗ No mouse or keyboard that can be configured.")
         } else {
-            print("✓ \(hidppCapable.count) HID++-capable interface\(hidppCapable.count == 1 ? "" : "s") detected")
+            print("✓ \(hidppCapable.count) device\(hidppCapable.count == 1 ? "" : "s") can be configured")
         }
 
-        if let target = hidppCapable.first(where: { $0.isMXMaster3S }) ?? hidppCapable.first {
+        if let target = hidppCapable.first {
             do {
                 let transport = try HIDPPTransport(matching: target)
                 transport.close()
@@ -456,14 +482,14 @@ struct Doctor: AsyncParsableCommand {
                     print("✓ HID++ round-trip succeeds — Input Monitoring is granted")
 
                     // Probe individual features so 'optune doctor' reports concrete capabilities.
-                    let battery = (try? await RootFeature.getFeature(on: probe, featureID: UnifiedBatteryFeature.id))?.isPresent ?? false
+                    let battery = ((try? await BatteryReader.read(on: probe)) ?? nil) != nil
                     let dpi = (try? await RootFeature.getFeature(on: probe, featureID: AdjustableDPIFeature.id))?.isPresent ?? false
-                    let smart = (try? await RootFeature.getFeature(on: probe, featureID: SmartShiftFeature.id))?.isPresent ?? false
+                    let smart = ((try? await SmartShiftFeature.locate(on: probe)) ?? nil) != nil
                     let buttons = (try? await RootFeature.getFeature(on: probe, featureID: ReprogControlsV4Feature.id))?.isPresent ?? false
                     print("  Capabilities:")
-                    print("    \(battery ? "✓" : "✗") UnifiedBattery   (0x1004)")
+                    print("    \(battery ? "✓" : "✗") Battery          (0x1004, 0x1000)")
                     print("    \(dpi ? "✓" : "✗") AdjustableDPI    (0x2201)")
-                    print("    \(smart ? "✓" : "✗") SmartShift       (0x2111)")
+                    print("    \(smart ? "✓" : "✗") SmartShift       (0x2111, 0x2110)")
                     print("    \(buttons ? "✓" : "✗") ReprogControlsV4 (0x1B04)")
                 } catch HIDPPError.timeout {
                     print("✗ HID++ request timed out — likely Input Monitoring permission denied.")

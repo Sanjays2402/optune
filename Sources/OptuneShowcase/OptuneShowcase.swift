@@ -30,8 +30,7 @@ private struct Options {
         switch scene {
         case "menu":    return CGSize(width: 560, height: 700)
         case "hero":    return CGSize(width: 1600, height: 700)
-        case "buttons": return CGSize(width: 1240, height: 940)
-        case "shapes":  return CGSize(width: 2100, height: 520)
+        case "buttons": return CGSize(width: 1240, height: 860)
         default:        return CGSize(width: 1240, height: 760)
         }
     }
@@ -75,8 +74,7 @@ private struct SceneRoot: View {
             case "menu":    Wallpaper { MenuMock().frame(width: 380) }
             case "pointer": Wallpaper { MockWindow(selected: "Pointer") { PointerPane() } }
             case "battery": Wallpaper { MockWindow(selected: "Devices") { DevicesPane() } }
-            case "shapes":  Wallpaper { ShapesRow() }
-            case "buttons": Wallpaper { MockWindow(selected: "Buttons", height: 820) { ButtonsPane() } }
+            case "buttons": Wallpaper { MockWindow(selected: "Buttons", height: 760) { ButtonsPane() } }
             default:        Hero()
             }
         }
@@ -134,7 +132,6 @@ private enum HeadlessRender {
         let view = SceneRoot(options: options)
             .frame(width: options.size.width, height: options.size.height)
             .environment(\.colorScheme, options.dark ? .dark : .light)
-            .environment(\.optuneFlatGlass, true)
         let renderer = ImageRenderer(content: view)
         renderer.scale = 2
         guard let image = renderer.nsImage,
@@ -156,28 +153,9 @@ private struct Wallpaper<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        let dark = scheme == .dark
-        GeometryReader { geo in
-            let w = geo.size.width, h = geo.size.height
-            ZStack {
-                LinearGradient(
-                    colors: dark
-                        ? [Color(red: 0.03, green: 0.05, blue: 0.14), Color(red: 0.07, green: 0.04, blue: 0.20)]
-                        : [Color(red: 0.80, green: 0.89, blue: 1.00), Color(red: 0.93, green: 0.85, blue: 1.00)],
-                    startPoint: .topLeading, endPoint: .bottomTrailing)
-                // aurora
-                Ellipse().fill(Color(red: 0.10, green: 0.62, blue: 1.00).opacity(dark ? 0.60 : 0.65))
-                    .frame(width: w * 0.55, height: h * 0.55).blur(radius: 100).position(x: w * 0.10, y: h * 0.12)
-                Ellipse().fill(Color(red: 0.55, green: 0.30, blue: 1.00).opacity(dark ? 0.65 : 0.55))
-                    .frame(width: w * 0.50, height: h * 0.60).blur(radius: 110).position(x: w * 0.78, y: h * 0.18)
-                Ellipse().fill(Color(red: 1.00, green: 0.25, blue: 0.62).opacity(dark ? 0.50 : 0.45))
-                    .frame(width: w * 0.45, height: h * 0.45).blur(radius: 110).position(x: w * 0.28, y: h * 0.95)
-                Ellipse().fill(Color(red: 0.10, green: 0.90, blue: 0.80).opacity(dark ? 0.40 : 0.50))
-                    .frame(width: w * 0.40, height: h * 0.40).blur(radius: 110).position(x: w * 0.95, y: h * 0.92)
-                content()
-            }
-            .frame(width: w, height: h)
-            .clipped()
+        ZStack {
+            (scheme == .dark ? Color(white: 0.045) : Color(red: 0.89, green: 0.895, blue: 0.91))
+            content()
         }
         .ignoresSafeArea()
     }
@@ -200,31 +178,15 @@ private struct Hero: View {
     }
 }
 
-private struct BrandTile: View {
-    let size: CGFloat
-    var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
-                .fill(.linearGradient(colors: [.accentColor, .accentColor.opacity(0.55)],
-                                      startPoint: .topLeading, endPoint: .bottomTrailing))
-            RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.35), lineWidth: 1)
-            MouseMark(height: size * 0.44 * 1.2)
-        }
-        .frame(width: size, height: size)
-        .shadow(color: .accentColor.opacity(0.5), radius: size * 0.3, y: size * 0.1)
-    }
-}
-
 // MARK: - Menu bar dropdown
 
 private struct MenuMock: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
-                BrandTile(size: 36)
+                BrandTile(size: 32)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Optune").font(.system(size: 15, weight: .semibold, design: .rounded))
+                    Text("Optune").font(.system(size: 15, weight: .semibold))
                     Text("v\(OptuneCore.Optune.version) · 1 device")
                         .font(OptuneDesign.Typography.caption).foregroundStyle(.tertiary)
                 }
@@ -252,24 +214,23 @@ private struct MenuMock: View {
                     }
                     HStack(spacing: 6) {
                         ForEach([800, 1600, 3200, 4000], id: \.self) { v in
-                            Text("\(v)")
-                                .font(.system(size: 11, weight: .medium, design: .rounded)).monospacedDigit()
+                            Text(verbatim: "\(v)")
+                                .font(.system(size: 11, weight: .medium)).monospacedDigit()
                                 .padding(.horizontal, 9).padding(.vertical, 3)
-                                .background(Capsule().fill(v == 1600 ? Color.accentColor.opacity(0.28) : Color.primary.opacity(0.07)))
-                                .overlay(Capsule().strokeBorder(Color.accentColor.opacity(v == 1600 ? 0.45 : 0), lineWidth: 0.5))
+                                .background(Capsule().fill(v == 1600 ? Color.accentColor.opacity(0.22) : Color.primary.opacity(0.06)))
                         }
                         Spacer(minLength: 0)
                     }
-                    .padding(.leading, 36)
-                    FeatureRow(symbol: "wand.and.rays", symbolTint: .purple, label: "SmartShift", secondary: "Sensitivity 25") {
+                    .padding(.leading, 32)
+                    FeatureRow(symbol: "wand.and.rays", label: "SmartShift", secondary: "Sensitivity 25") {
                         CapabilityPill(text: "On", tone: .positive)
                     }
-                    FeatureRow(symbol: "rectangle.grid.2x2", symbolTint: .pink, label: "Buttons", secondary: "6 reprogrammable") {
+                    FeatureRow(symbol: "rectangle.grid.2x2", label: "Buttons", secondary: "6 reprogrammable") {
                         CapabilityPill(text: "8", tone: .accent)
                     }
                 }
             }
-            .glassCard()
+            .card()
             .padding(.horizontal, 16).padding(.bottom, 12)
 
             Divider().opacity(0.4).padding(.horizontal, 16)
@@ -282,21 +243,22 @@ private struct MenuMock: View {
             }
             .padding(8)
         }
-        .background(LiquidGlassSurface())
-        .clipShape(RoundedRectangle(cornerRadius: OptuneDesign.Radius.card, style: .continuous))
-        .shadow(color: .black.opacity(0.22), radius: 30, y: 16)
+        .background(OptuneDesign.Palette.canvas)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(OptuneDesign.Palette.border, lineWidth: 1))
+        .shadow(color: .black.opacity(0.20), radius: 24, y: 12)
     }
 
     private func menuRow(_ symbol: String, _ label: String, _ key: String?, hovered: Bool) -> some View {
         HStack(spacing: 9) {
-            Image(systemName: symbol).font(.system(size: 12, weight: .medium)).foregroundStyle(.tint).frame(width: 18)
-            Text(label).font(.system(size: 13, design: .rounded))
+            Image(systemName: symbol).font(.system(size: 12)).foregroundStyle(.secondary).frame(width: 18)
+            Text(label).font(.system(size: 13))
             Spacer()
             if let key { Text(key).font(OptuneDesign.Typography.caption).foregroundStyle(.tertiary) }
         }
         .padding(.horizontal, 10).padding(.vertical, 8)
         .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
-            .fill(hovered ? Color.accentColor.opacity(0.18) : .clear))
+            .fill(Color.primary.opacity(hovered ? 0.07 : 0)))
     }
 }
 
@@ -309,13 +271,13 @@ private struct MockWindow<Content: View>: View {
     @Environment(\.colorScheme) private var scheme
     @ViewBuilder let content: () -> Content
 
-    private let panes: [(String, String, Color)] = [
-        ("Devices", "computermouse", .accentColor), ("Pointer", "scope", .accentColor),
-        ("Wheel", "circle.dotted.circle", .teal), ("Buttons", "rectangle.grid.2x2", .pink),
-        ("Hosts", "rectangle.connected.to.line.below", .indigo), ("App Profiles", "app.badge.checkmark", .orange),
-        ("Keyboard", "keyboard", .mint), ("Onboard", "internaldrive", .purple),
-        ("Notifications", "bell.badge", .yellow), ("General", "gear", .gray),
-        ("Updates", "arrow.down.circle", .blue), ("About", "info.circle", .accentColor),
+    private let panes: [(String, String)] = [
+        ("Devices", "computermouse"), ("Pointer", "scope"),
+        ("Wheel", "circle.dotted.circle"), ("Buttons", "rectangle.grid.2x2"),
+        ("Hosts", "rectangle.connected.to.line.below"), ("App Profiles", "app.badge.checkmark"),
+        ("Keyboard", "keyboard"), ("Onboard", "internaldrive"),
+        ("Notifications", "bell.badge"), ("General", "gear"),
+        ("Updates", "arrow.down.circle"), ("About", "info.circle"),
     ]
 
     var body: some View {
@@ -329,7 +291,7 @@ private struct MockWindow<Content: View>: View {
                 .padding(.leading, 16).padding(.top, 16).padding(.bottom, 14)
                 HStack(spacing: 9) {
                     BrandTile(size: 24)
-                    Text("Optune").font(.system(size: 14, weight: .semibold, design: .rounded))
+                    Text("Optune").font(.system(size: 14, weight: .semibold))
                     Spacer()
                 }
                 .padding(.horizontal, 14).padding(.bottom, 12)
@@ -338,28 +300,22 @@ private struct MockWindow<Content: View>: View {
                         let on = pane.0 == selected
                         HStack(spacing: 9) {
                             Image(systemName: pane.1)
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(on ? Color.white : Color.secondary)
+                                .font(.system(size: 13))
+                                .foregroundStyle(on ? Color.accentColor : Color.secondary)
                                 .frame(width: 18)
                             Text(pane.0)
-                                .font(.system(size: 13, weight: on ? .semibold : .medium, design: .rounded))
-                                .foregroundStyle(on ? Color.white : Color.primary)
+                                .font(.system(size: 13, weight: on ? .medium : .regular))
                             Spacer()
                         }
                         .padding(.horizontal, 9).padding(.vertical, 6)
-                        .background(RoundedRectangle(cornerRadius: 9, style: .continuous)
-                            .fill(on ? AnyShapeStyle(LinearGradient(colors: [.accentColor, .accentColor.opacity(0.72)],
-                                                                    startPoint: .top, endPoint: .bottom))
-                                     : AnyShapeStyle(Color.clear)))
-                        .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous)
-                            .strokeBorder(Color.white.opacity(on ? 0.30 : 0), lineWidth: 0.6))
-                        .shadow(color: .accentColor.opacity(on ? 0.35 : 0), radius: 6, y: 2)
+                        .background(RoundedRectangle(cornerRadius: OptuneDesign.Radius.row, style: .continuous)
+                            .fill(Color.primary.opacity(on ? 0.09 : 0)))
                     }
                 }
                 .padding(.horizontal, 8)
                 Spacer()
                 HStack(spacing: 6) {
-                    StatusDot(tone: .green, pulse: false)
+                    StatusDot(tone: .green)
                     Text("1 device connected").font(OptuneDesign.Typography.caption).foregroundStyle(.secondary)
                     Spacer()
                     Text("v\(OptuneCore.Optune.version)").font(OptuneDesign.Typography.caption).foregroundStyle(.tertiary)
@@ -367,7 +323,8 @@ private struct MockWindow<Content: View>: View {
                 .padding(14)
             }
             .frame(width: 224)
-            .background(scheme == .dark ? Color.black.opacity(0.18) : Color.white.opacity(0.38))
+            .background(OptuneDesign.Palette.sidebar)
+            .overlay(alignment: .trailing) { Rectangle().fill(OptuneDesign.Palette.border).frame(width: 1) }
 
             ZStack {
                 PageBackground()
@@ -377,11 +334,10 @@ private struct MockWindow<Content: View>: View {
             }
         }
         .frame(width: width, height: height)
-        .background(.thinMaterial)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
-            .strokeBorder(Color.white.opacity(scheme == .dark ? 0.22 : 0.7), lineWidth: 0.8))
-        .shadow(color: .black.opacity(scheme == .dark ? 0.45 : 0.16), radius: 40, y: 20)
+            .strokeBorder(OptuneDesign.Palette.border, lineWidth: 1))
+        .shadow(color: .black.opacity(scheme == .dark ? 0.45 : 0.16), radius: 28, y: 14)
     }
 }
 
@@ -416,7 +372,7 @@ private struct PointerCards: View {
                 .font(OptuneDesign.Typography.caption)
             }
             .padding(20)
-            .glassSurface(cornerRadius: OptuneDesign.Radius.card)
+            .surface()
 
             VStack(alignment: .leading, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -427,25 +383,26 @@ private struct PointerCards: View {
                 HStack(spacing: 8) {
                     ForEach([800, 1600, 3200, 4000], id: \.self) { v in
                         HStack(spacing: 4) {
-                            Text("\(v)").monospacedDigit()
+                            Text(verbatim: "\(v)").monospacedDigit()
                             Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary)
                         }
                         .font(OptuneDesign.Typography.caption)
                         .padding(.horizontal, 10).padding(.vertical, 4)
-                        .background(Capsule().fill(Color.accentColor.opacity(0.16)))
+                        .background(Capsule().fill(OptuneDesign.Palette.control))
+                        .overlay(Capsule().strokeBorder(OptuneDesign.Palette.border, lineWidth: 1))
                     }
                     Spacer()
                 }
                 HStack(spacing: 10) {
                     Button("Add current DPI") {}.buttonStyle(.ghost)
-                    Button("Reset to defaults") {}.buttonStyle(.ghost(tint: .secondary))
+                    Button("Reset to defaults") {}.buttonStyle(.ghost)
                     Spacer()
                     Text("⌃⌥D").font(OptuneDesign.Typography.value).foregroundStyle(.secondary)
                     MockToggle()
                 }
             }
             .padding(20)
-            .glassSurface(cornerRadius: OptuneDesign.Radius.card)
+            .surface()
         }
     }
 }
@@ -465,7 +422,7 @@ private struct PointerPane: View {
                 .font(OptuneDesign.Typography.caption).foregroundStyle(.secondary)
         }
         .padding(20)
-        .glassSurface(cornerRadius: OptuneDesign.Radius.card)
+        .surface()
     }
 }
 
@@ -498,7 +455,7 @@ private struct BatteryCard: View {
                     ForEach(["24 h", "7 d", "14 d"], id: \.self) { r in
                         Text(r).font(OptuneDesign.Typography.caption)
                             .padding(.horizontal, 10).padding(.vertical, 3)
-                            .background(Capsule().fill(r == "7 d" ? Color.accentColor.opacity(0.28) : .clear))
+                            .background(Capsule().fill(r == "7 d" ? OptuneDesign.Palette.surface : .clear))
                     }
                 }
                 .padding(2)
@@ -521,7 +478,7 @@ private struct BatteryCard: View {
             }
         }
         .padding(20)
-        .glassSurface(cornerRadius: OptuneDesign.Radius.card)
+        .surface()
     }
 
     private func stat(_ value: String, _ label: String) -> some View {
@@ -537,11 +494,7 @@ private struct DevicesPane: View {
         Header(title: "Devices", subtitle: "Everything Optune can see and configure.")
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 14) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.tint.opacity(0.16))
-                    Image(systemName: "computermouse").font(.system(size: 24)).foregroundStyle(.tint)
-                }
-                .frame(width: 48, height: 48)
+                MousePhoto().frame(width: 128, height: 80)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("MX Master 3S").font(OptuneDesign.Typography.title2)
                     Text("Bluetooth Low Energy · serial 31A5D392")
@@ -558,7 +511,7 @@ private struct DevicesPane: View {
             }
         }
         .padding(20)
-        .glassSurface(cornerRadius: OptuneDesign.Radius.card)
+        .surface()
         BatteryCard()
     }
 }
@@ -567,9 +520,6 @@ private struct DevicesPane: View {
 
 private struct ButtonsPane: View {
     private let rows: [(String, String, String, String)] = [
-        ("Middle Click", "cursorarrow.click", "0x0052", "Mission Control"),
-        ("Back", "arrow.uturn.backward", "0x0053", "Back (⌘[)"),
-        ("Forward", "arrow.uturn.forward", "0x0056", "Forward (⌘])"),
         ("Gesture Button", "hand.draw", "0x00C3", "Show Desktop"),
     ]
 
@@ -578,22 +528,18 @@ private struct ButtonsPane: View {
         MouseMapView(
             hotspots: MouseHotspot.standard,
             actions: [0x50: "Default", 0x51: "Default", 0x52: "Mission Control", 0x53: "Back (⌘[)", 0x56: "Forward (⌘])",
-                      0xC3: "Show Desktop · 4 swipes", 0xC4: "Toggle SmartShift", 0xDA: "Cycle DPI stages"],
-            pressed: [0x53],
-            selected: .constant(0x53)
+                      0xC3: "Show Desktop · 4 swipes", 0xC4: "Toggle SmartShift"],
+                        selected: .constant(0x53)
         )
-        .frame(height: 340)
+        .padding(20)
+        .frame(height: 380)
+        .surface()
         VStack(spacing: 0) {
             ForEach(Array(rows.enumerated()), id: \.offset) { idx, r in
                 if idx > 0 { Rectangle().fill(OptuneDesign.Layer.divider).frame(height: 0.5).padding(.leading, 52) }
                 VStack(spacing: 0) {
                     HStack(spacing: 12) {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .fill(Color.accentColor.opacity(0.16))
-                            Image(systemName: r.1).font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.accentColor)
-                        }
-                        .frame(width: 26, height: 26)
+                        Image(systemName: r.1).font(.system(size: 13)).foregroundStyle(.secondary).frame(width: 22)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(r.0).font(OptuneDesign.Typography.body)
                             Text("CID \(r.2)").font(OptuneDesign.Typography.mono).foregroundStyle(.tertiary)
@@ -618,7 +564,7 @@ private struct ButtonsPane: View {
                 }
             }
         }
-        .glassSurface(cornerRadius: OptuneDesign.Radius.group)
+        .surface(cornerRadius: OptuneDesign.Radius.group)
     }
 
     private func actionChip(_ text: String) -> some View {
@@ -627,8 +573,8 @@ private struct ButtonsPane: View {
             Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .semibold)).foregroundStyle(.tertiary)
         }
         .padding(.horizontal, 10).padding(.vertical, 4)
-        .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.accentColor.opacity(0.16)))
-        .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Color.accentColor.opacity(0.28), lineWidth: 0.5))
+        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(OptuneDesign.Palette.control))
+        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(OptuneDesign.Palette.border, lineWidth: 1))
     }
 }
 
@@ -658,7 +604,7 @@ private struct MockToggle: View {
     var on = true
     var body: some View {
         ZStack(alignment: on ? .trailing : .leading) {
-            Capsule().fill(on ? Color.green : Color.primary.opacity(0.18)).frame(width: 38, height: 22)
+            Capsule().fill(on ? Color.accentColor : Color.primary.opacity(0.18)).frame(width: 38, height: 22)
             Circle().fill(Color.white).frame(width: 18, height: 18)
                 .shadow(color: .black.opacity(0.3), radius: 1.5, y: 1)
                 .padding(2)
@@ -667,26 +613,3 @@ private struct MockToggle: View {
     }
 }
 
-
-// MARK: - Mouse shapes
-
-private struct ShapesRow: View {
-    var body: some View {
-        HStack(spacing: 36) {
-            ForEach([("MX Master 3S", MouseShape.ergonomic), ("MX Anywhere 3S", .compact), ("MX Vertical", .vertical)], id: \.0) { item in
-                VStack(spacing: 8) {
-                    MouseMapView(
-                        hotspots: MouseHotspot.layout(for: item.1),
-                        actions: [0x52: "Mission Control", 0x53: "Back (⌘[)", 0x56: "Forward (⌘])", 0xC3: "Show Desktop",
-                                  0xC4: "SmartShift", 0xDA: "Cycle DPI"],
-                        shape: item.1,
-                        selected: .constant(nil)
-                    )
-                    .frame(width: 640, height: 380)
-                    Text(item.0).font(OptuneDesign.Typography.header)
-                }
-            }
-        }
-        .padding(30)
-    }
-}

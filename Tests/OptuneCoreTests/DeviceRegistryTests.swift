@@ -10,6 +10,8 @@ final class DeviceRegistryTests: XCTestCase {
                        "DeviceRegistry.all should not be empty — devices.json may be malformed")
     }
 
+    func testDevicesFileIsFound() { XCTAssertTrue(DeviceRegistry.isBundled) }
+
     /// Sanity check on the canonical MX Master 3S — must always match
     /// the Bolt receiver PID `0xB034` regardless of load source.
     func testMxMaster3SLookup() {
@@ -28,14 +30,11 @@ final class DeviceRegistryTests: XCTestCase {
 
     /// PIDs must not collide across descriptors — a single PID matching
     /// two model families would make `descriptor(for:)` non-deterministic.
-    /// Note: 0x4082 / 0x407B / 0x406A are shared *receiver* PIDs across
-    /// transport variants — these are intentionally listed under multiple
-    /// devices because the receiver enumerates as one IOKit entry per
-    /// paired peripheral. We only flag direct (`0xBxxx`) PID collisions.
+    /// That includes the 0x4xxx IDs devices have behind a receiver.
     func testNoDirectPIDCollisions() {
         var seen: [Int: String] = [:]
         for desc in DeviceRegistry.all {
-            for pid in desc.pids where pid >= 0xB000 && pid < 0xC000 {
+            for pid in desc.pids {
                 if let existing = seen[pid] {
                     XCTFail("Direct PID 0x\(String(pid, radix: 16, uppercase: true)) appears in both \(existing) and \(desc.codename)")
                 }
@@ -52,5 +51,22 @@ final class DeviceRegistryTests: XCTestCase {
             XCTAssertGreaterThan(desc.dpiMax, desc.dpiMin, "\(desc.codename): dpiMax must exceed dpiMin")
             XCTAssertLessThanOrEqual(desc.dpiMax, 32_000, "\(desc.codename): dpiMax > 32000 looks like a typo")
         }
+    }
+}
+
+final class DeviceRegistryClampTests: XCTestCase {
+    func test_clampDPI() {
+        let desc = DeviceDescriptor(modelName: "Test", codename: "test", pids: [0xB034],
+                                    dpiMin: 200, dpiMax: 8000)
+        XCTAssertEqual(DeviceRegistry.clampDPI(100, for: desc), 200)
+        XCTAssertEqual(DeviceRegistry.clampDPI(1600, for: desc), 1600)
+        XCTAssertEqual(DeviceRegistry.clampDPI(99_999, for: desc), 8000)
+        XCTAssertEqual(DeviceRegistry.clampDPI(1600, for: nil), 1600)
+    }
+
+    func test_clampDPI_invertedBoundsDoNotPinToOneValue() {
+        let desc = DeviceDescriptor(modelName: "Test", codename: "test", pids: [0xB034],
+                                    dpiMin: 8000, dpiMax: 200)
+        XCTAssertEqual(DeviceRegistry.clampDPI(1600, for: desc), 1600)
     }
 }

@@ -1,4 +1,5 @@
 import Foundation
+import OptuneCore
 import UserNotifications
 
 /// Wrapper around UserNotifications that handles authorization + dedup.
@@ -12,6 +13,7 @@ final class OptuneNotifications {
     /// Tracks which devices we've already alerted about during the current
     /// below-threshold window. Keyed by `pid:serial`.
     private var firedFor: Set<String> = []
+    private var chargeAlerts: [String: ChargeAlert] = [:]
     /// Connection-state cache (true = currently connected) keyed by `pid:serial`.
     private var lastConnectionState: [String: Bool] = [:]
     /// Last-known host index keyed by `pid:serial`.
@@ -58,6 +60,20 @@ final class OptuneNotifications {
             content: content,
             trigger: nil
         )
+        UNUserNotificationCenter.current().add(request, withCompletionHandler: nil)
+    }
+
+    /// Fire once when a charging device reaches 100 %.
+    func notifyFullyCharged(deviceKey: String, deviceLabel: String, percent: Int, charging: Bool, enabled: Bool) {
+        let done = chargeAlerts[deviceKey, default: ChargeAlert()].update(percent: percent, charging: charging)
+        guard done, enabled else { return }
+
+        let content = UNMutableNotificationContent()
+        content.title = "\(deviceLabel) is fully charged"
+        content.body = "You can unplug it."
+        content.sound = .default
+
+        let request = UNNotificationRequest(identifier: "charged-\(deviceKey)", content: content, trigger: nil)
         UNUserNotificationCenter.current().add(request, withCompletionHandler: nil)
     }
 

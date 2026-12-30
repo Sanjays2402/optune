@@ -124,8 +124,6 @@ struct HostList: AsyncParsableCommand {
                         "index": h.index,
                         "current": h.isCurrent,
                         "paired": h.isPaired,
-                        "paused": h.isPaused,
-                        "os": h.os.label,
                         "name": h.name
                     ] as [String: Any]
                 }
@@ -136,9 +134,9 @@ struct HostList: AsyncParsableCommand {
         print("\(device.displayName) — \(hosts.count) host slot(s)")
         for h in hosts {
             let marker = h.isCurrent ? "●" : "○"
-            let state = h.isPaired ? (h.isPaused ? "paused" : "paired") : "unpaired"
+            let state = h.isPaired ? "paired" : "empty"
             let display = h.name.isEmpty ? "<no name>" : h.name
-            print(String(format: "  %@ [%d] %@  %@  %@", marker, h.index, h.os.label, display, state))
+            print("  \(marker) [\(h.index)] \(display)  \(state)")
         }
     }
 }
@@ -155,8 +153,11 @@ struct HostSwitch: AsyncParsableCommand {
     @Argument(help: "Host slot to activate (0, 1, 2).")
     var slot: Int
 
-    @Flag(help: "Force switch even if the target host has no active connection.")
-    var force: Bool = false
+    func validate() throws {
+        guard (0...2).contains(slot) else {
+            throw ValidationError("Host slot must be 0, 1, or 2 (got \(slot)).")
+        }
+    }
 
     func run() async throws {
         let device = try CLISupport.resolveDevice(pid: pid)
@@ -169,8 +170,7 @@ struct HostSwitch: AsyncParsableCommand {
         _ = try await ChangeHostFeature.setHost(
             on: transport,
             featureIndex: lookup.featureIndex,
-            host: UInt8(slot),
-            force: force
+            host: UInt8(slot)
         )
         print("\(device.displayName) — switched to host slot \(slot). Device will reconnect on the new host.")
     }
@@ -248,6 +248,12 @@ struct WheelCommand: AsyncParsableCommand {
     @Flag(name: .shortAndLong, help: "Output JSON.")
     var json: Bool = false
 
+    func validate() throws {
+        if ratchet && freespin {
+            throw ValidationError("Pass only one of --ratchet and --freespin.")
+        }
+    }
+
     func run() async throws {
         let device = try CLISupport.resolveDevice(pid: pid)
         let transport = try CLISupport.openTransport(for: device)
@@ -257,11 +263,9 @@ struct WheelCommand: AsyncParsableCommand {
         guard lookup.isPresent else { throw CLIError.featureMissing("HiResWheel (0x2121)") }
 
         if ratchet || freespin {
-            _ = try await HiResWheelFeature.setRatchet(
-                on: transport,
-                featureIndex: lookup.featureIndex,
-                engaged: ratchet
-            )
+            guard try await HiResWheelFeature.setRatchet(on: transport, engaged: ratchet) else {
+                throw CLIError.featureMissing("SmartShift (0x2111 or 0x2110)")
+            }
         }
         if invert {
             var mode = try await HiResWheelFeature.getMode(on: transport, featureIndex: lookup.featureIndex)
@@ -284,9 +288,7 @@ struct WheelCommand: AsyncParsableCommand {
                 "hiRes": status.mode.contains(.hiRes),
                 "capabilities": [
                     "invertible": status.capabilities.contains(.invertible),
-                    "hasSwitch": status.capabilities.contains(.hasSwitch),
-                    "hasRatchet": status.capabilities.contains(.hasRatchet),
-                    "hasMultiplier": status.capabilities.contains(.hasMultiplier)
+                    "hasRatchet": status.capabilities.contains(.hasRatchet)
                 ]
             ])
             return
@@ -311,6 +313,12 @@ struct SpeedCommand: AsyncParsableCommand {
 
     @Argument(help: "New speed multiplier (0.4 – 2.0). Omit to read current.")
     var multiplier: Double?
+
+    func validate() throws {
+        if let multiplier, !multiplier.isFinite {
+            throw ValidationError("Speed multiplier must be a finite number (got \(multiplier)).")
+        }
+    }
 
     func run() async throws {
         let device = try CLISupport.resolveDevice(pid: pid)
@@ -337,34 +345,50 @@ struct SpeedCommand: AsyncParsableCommand {
     }
 }
 
-// MARK: - reset
+// MARK: - status
 
-struct ResetCommand: AsyncParsableCommand {
+struct StatusCommand: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
-        commandName: "reset",
-        abstract: "Factory-reset the device (HID++ feature 0x0020). Destructive — requires --force."
+        commandName: "status",
+        abstract: "Battery, DPI and SmartShift of every connected device at once."
     )
 
-    @Option(name: .shortAndLong, help: "Specific PID to reset (hex).")
-    var pid: String?
-
-    @Flag(help: "Confirm. Without this, the command refuses to run.")
-    var force: Bool = false
+    @Flag(name: .shortAndLong, help: "Output JSON.")
+    var json: Bool = false
 
     func run() async throws {
-        guard force else {
-            FileHandle.standardError.write(Data("error: factory reset clears DPI presets, button assignments, and the friendly name. Pass --force to confirm.\n".utf8))
-            throw ExitCode.failure
+        let devices = DeviceRegistry.configurable(in: HIDEnumerator.logitechDevices())
+        if devices.isEmpty { throw CLIError.noMatchingDevice }
+
+        var rows: [[String: Any]] = []
+        for device in devices {
+            var row: [String: Any] = [
+                "device": device.displayName,
+                "productId": String(format: "0x%04X", device.productID)
+            ]
+            var parts: [String] = []
+            if let transport = try? HIDPPTransport(matching: device) {
+                defer { transport.close() }
+                if let battery = (try? await BatteryReader.read(on: transport)) ?? nil {
+                    row["batteryPercent"] = battery.percent
+                    row["chargingState"] = "\(battery.chargingState)"
+                    parts.append("battery \(battery.percent)% (\(battery.chargingState))")
+                }
+                if let dpi = try? await AdjustableDPIFeature.snapshot(on: transport) {
+                    row["dpi"] = dpi.currentDPI
+                    parts.append("\(dpi.currentDPI) dpi")
+                }
+                if let shift = (try? await SmartShiftFeature.snapshot(on: transport)) ?? nil {
+                    row["smartShift"] = shift.smartShiftEnabled
+                    parts.append("SmartShift \(shift.smartShiftEnabled ? "on" : "off")")
+                }
+            }
+            rows.append(row)
+            if !json {
+                print("\(device.displayName): \(parts.isEmpty ? "did not answer" : parts.joined(separator: ", "))")
+            }
         }
-        let device = try CLISupport.resolveDevice(pid: pid)
-        let transport = try CLISupport.openTransport(for: device)
-        defer { transport.close() }
-
-        let lookup = try await RootFeature.getFeature(on: transport, featureID: ResetFeature.id)
-        guard lookup.isPresent else { throw CLIError.featureMissing("Reset (0x0020)") }
-
-        try await ResetFeature.reset(on: transport, featureIndex: lookup.featureIndex)
-        print("\(device.displayName) — factory reset issued.")
+        if json { try CLISupport.writeJSON(rows) }
     }
 }
 
@@ -384,6 +408,15 @@ struct MonitorCommand: AsyncParsableCommand {
 
     @Option(help: "Stop after N samples. 0 means run forever.")
     var samples: Int = 0
+
+    func validate() throws {
+        guard interval.isFinite, interval > 0, interval <= 3600 else {
+            throw ValidationError("--interval must be between 0 and 3600 seconds (got \(interval)).")
+        }
+        guard samples >= 0 else {
+            throw ValidationError("--samples must be 0 (forever) or positive (got \(samples)).")
+        }
+    }
 
     func run() async throws {
         let device = try CLISupport.resolveDevice(pid: pid)
@@ -469,14 +502,17 @@ struct ExportCommand: AsyncParsableCommand {
         }
 
         if let dpi = try? await AdjustableDPIFeature.snapshot(on: transport) {
-            snapshot["dpi"] = [
+            // Optional values boxed as Any make JSONSerialization throw when
+            // they are nil, so only include keys the device actually reported.
+            var dpiSnapshot: [String: Any] = [
                 "current": dpi.currentDPI,
-                "default": dpi.defaultDPI as Any,
                 "min": dpi.range.min,
                 "max": dpi.range.max,
-                "step": dpi.range.step as Any,
                 "presets": dpi.range.presets
-            ] as [String: Any]
+            ]
+            if let defaultDPI = dpi.defaultDPI { dpiSnapshot["default"] = defaultDPI }
+            if let step = dpi.range.step { dpiSnapshot["step"] = step }
+            snapshot["dpi"] = dpiSnapshot
         }
 
         if let ss = (try? await SmartShiftFeature.snapshot(on: transport)) ?? nil {
@@ -520,18 +556,20 @@ struct ExportCommand: AsyncParsableCommand {
                 [
                     "index": h.index,
                     "current": h.isCurrent,
-                    "os": h.os.label,
                     "name": h.name
                 ] as [String: Any]
             }
         }
 
         if let onboard = (try? await OnboardProfilesFeature.snapshot(on: transport)) ?? nil {
-            snapshot["onboard"] = [
+            var onboardSnapshot: [String: Any] = [
                 "mode": onboard.mode.label,
-                "active": onboard.activeProfile,
-                "profiles": onboard.description?.profileCount as Any
-            ] as [String: Any]
+                "active": onboard.activeProfile
+            ]
+            if let description = onboard.description {
+                onboardSnapshot["profiles"] = description.profileCount
+            }
+            snapshot["onboard"] = onboardSnapshot
         }
 
         if let wheel = (try? await HiResWheelFeature.snapshot(on: transport)) ?? nil {
@@ -575,6 +613,12 @@ struct ThumbWheelCommand: AsyncParsableCommand {
     @Flag(name: .shortAndLong, help: "Output JSON.")
     var json: Bool = false
 
+    func validate() throws {
+        if divert && native {
+            throw ValidationError("Pass only one of --divert and --native.")
+        }
+    }
+
     func run() async throws {
         let device = try CLISupport.resolveDevice(pid: pid)
         let transport = try CLISupport.openTransport(for: device)
@@ -606,7 +650,7 @@ struct ThumbWheelCommand: AsyncParsableCommand {
                 "inverted": current.inverted
             ] as [String: Any])
         } else {
-            print("Thumb wheel — diverted: \(current.diverted ? "yes" : "no"), inverted: \(current.inverted ? "yes" : "no")")
+            print("\(device.displayName) — thumb wheel diverted: \(current.diverted ? "yes" : "no"), inverted: \(current.inverted ? "yes" : "no")")
         }
     }
 }
@@ -628,6 +672,12 @@ struct ReportRateCommand: AsyncParsableCommand {
 
     @Flag(name: .shortAndLong, help: "Output JSON instead of human-readable.")
     var json: Bool = false
+
+    func validate() throws {
+        if let hertz, hertz <= 0 {
+            throw ValidationError("Polling rate must be positive (got \(hertz) Hz).")
+        }
+    }
 
     func run() async throws {
         let device = try CLISupport.resolveDevice(pid: pid)

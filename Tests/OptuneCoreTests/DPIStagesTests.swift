@@ -23,3 +23,37 @@ final class DPIStagesTests: XCTestCase {
         XCTAssertNil(DPIStages.next(after: 1000, in: []))
     }
 }
+
+final class DPIStagesPreviousTests: XCTestCase {
+    func test_previous_wraps() {
+        XCTAssertEqual(DPIStages.previous(before: 1600, in: [800, 1600, 3200]), 800)
+        XCTAssertEqual(DPIStages.previous(before: 800, in: [800, 1600, 3200]), 3200)
+        XCTAssertEqual(DPIStages.previous(before: 1000, in: [3200, 800]), 800)
+        XCTAssertNil(DPIStages.previous(before: 1000, in: []))
+    }
+
+    func test_nextAndPreviousAreInverse() {
+        let stages = [800, 1600, 3200, 4000]
+        for s in stages {
+            let n = DPIStages.next(after: s, in: stages)!
+            XCTAssertEqual(DPIStages.previous(before: n, in: stages), s)
+        }
+    }
+}
+
+final class DPIStagesStepTests: XCTestCase {
+    func test_subFiftyFirmwareStepIsHonoured() {
+        XCTAssertEqual(DPIStages.normalize([812, 837], min: 200, max: 8000, step: 25), [800, 825])
+        XCTAssertEqual(DPIStages.normalize([813], min: 200, max: 8000, step: 10), [810])
+    }
+
+    func test_missingOrInvalidStepFallsBackToFifty() {
+        XCTAssertEqual(DPIStages.normalize([812], min: 200, max: 8000, step: nil), [800])
+        XCTAssertEqual(DPIStages.normalize([812], min: 200, max: 8000, step: 0), [800])
+        XCTAssertEqual(DPIStages.normalize([812], min: 200, max: 8000, step: -25), [800])
+    }
+
+    func test_invertedRangeIsTreatedAsSwapped() {
+        XCTAssertEqual(DPIStages.normalize([800, 99_999], min: 8000, max: 200, step: 50), [800, 8000])
+    }
+}

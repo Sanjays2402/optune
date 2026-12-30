@@ -39,6 +39,46 @@ struct DeviceSettings: Codable, Equatable {
         self.serialNumber = serialNumber
         self.batteryHistory = []
     }
+
+    enum CodingKeys: String, CodingKey {
+        case productID, serialNumber, preferredDPI, smartShiftEnabled, smartShiftThreshold
+        case pointerSpeedMultiplier, wheelInverted, remapBindings, gestureBindings
+        case wheelRatchet, thumbWheelDiverted, thumbWheelInverted, nickname
+        case batteryHistory, lowBatteryThreshold, dpiStages
+    }
+}
+
+extension DeviceSettings {
+    /// Tolerant decoding, mirroring `OptuneAppSettings`: a settings file from
+    /// an older build (or a hand-edited import) that is missing a field, or
+    /// has one field of the wrong type, should lose that field only. The
+    /// synthesized decoder required `batteryHistory`, so any file without it
+    /// failed the whole store load and reset every setting. Out-of-range
+    /// numbers are clamped or dropped rather than trusted.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        productID = try c.decode(Int.self, forKey: .productID)
+        serialNumber = try? c.decodeIfPresent(String.self, forKey: .serialNumber)
+        let dpi = try? c.decodeIfPresent(Int.self, forKey: .preferredDPI)
+        preferredDPI = (dpi ?? nil).flatMap { $0 > 0 ? $0 : nil }
+        smartShiftEnabled = try? c.decodeIfPresent(Bool.self, forKey: .smartShiftEnabled)
+        let threshold = try? c.decodeIfPresent(UInt8.self, forKey: .smartShiftThreshold)
+        smartShiftThreshold = (threshold ?? nil).map { min(50, max(1, $0)) }
+        let speed = try? c.decodeIfPresent(Double.self, forKey: .pointerSpeedMultiplier)
+        pointerSpeedMultiplier = (speed ?? nil).flatMap { $0.isFinite ? min(2.0, max(0.4, $0)) : nil }
+        wheelInverted = try? c.decodeIfPresent(Bool.self, forKey: .wheelInverted)
+        remapBindings = try? c.decodeIfPresent([RemapBinding].self, forKey: .remapBindings)
+        gestureBindings = try? c.decodeIfPresent([GestureBinding].self, forKey: .gestureBindings)
+        wheelRatchet = try? c.decodeIfPresent(Bool.self, forKey: .wheelRatchet)
+        thumbWheelDiverted = try? c.decodeIfPresent(Bool.self, forKey: .thumbWheelDiverted)
+        thumbWheelInverted = try? c.decodeIfPresent(Bool.self, forKey: .thumbWheelInverted)
+        nickname = try? c.decodeIfPresent(String.self, forKey: .nickname)
+        batteryHistory = (try? c.decodeIfPresent([BatterySample].self, forKey: .batteryHistory)) ?? []
+        let lowBattery = try? c.decodeIfPresent(Int.self, forKey: .lowBatteryThreshold)
+        lowBatteryThreshold = (lowBattery ?? nil).map { min(100, max(1, $0)) }
+        let stages = try? c.decodeIfPresent([Int].self, forKey: .dpiStages)
+        dpiStages = (stages ?? nil).map { $0.filter { $0 > 0 } }
+    }
 }
 
 /// Top-level app preferences (notifications, login item).
@@ -72,6 +112,10 @@ struct OptuneAppSettings: Codable, Equatable {
     /// Automatic settings backup to a user-chosen folder.
     var backupEnabled: Bool = false
     var backupFolderPath: String?
+    /// How far a gesture-button swipe has to go.
+    var swipeDistance: GestureRecognizer.SwipeDistance = .normal
+    /// Notify when charging reaches 100 %.
+    var chargedNotificationsEnabled: Bool = false
 
     init() {}
 
@@ -80,7 +124,7 @@ struct OptuneAppSettings: Codable, Equatable {
         case connectionNotificationsEnabled, hostSwitchNotificationsEnabled
         case launchAtLogin, autoApplyOnReconnect
         case appProfilesEnabled, appProfiles, autoUpdateEnabled, welcomeCompleted, dpiHotkeyEnabled
-        case hostHotkeysEnabled, urlSchemeEnabled, backupEnabled, backupFolderPath
+        case hostHotkeysEnabled, urlSchemeEnabled, backupEnabled, backupFolderPath, swipeDistance, chargedNotificationsEnabled
     }
 
     init(from decoder: Decoder) throws {
@@ -100,6 +144,8 @@ struct OptuneAppSettings: Codable, Equatable {
         urlSchemeEnabled                 = (try? c.decodeIfPresent(Bool.self,   forKey: .urlSchemeEnabled))                 ?? false
         backupEnabled                    = (try? c.decodeIfPresent(Bool.self,   forKey: .backupEnabled))                    ?? false
         backupFolderPath                 = try? c.decodeIfPresent(String.self,  forKey: .backupFolderPath)
+        chargedNotificationsEnabled      = (try? c.decodeIfPresent(Bool.self,   forKey: .chargedNotificationsEnabled))      ?? false
+        swipeDistance                    = (try? c.decodeIfPresent(GestureRecognizer.SwipeDistance.self, forKey: .swipeDistance)) ?? .normal
     }
 }
 
@@ -126,8 +172,23 @@ final class SettingsStore {
         try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
         storeURL = dir.appendingPathComponent("settings.json")
 
+        // `save()` writes dates as ISO-8601 strings, so the loader must use a
+        // matching strategy. The default decoder expects a numeric timestamp
+        // and fails on the first battery sample, which silently reset every
+        // setting on the next launch. Accept the legacy numeric form too, in
+        // case a settings file predates the ISO-8601 encoder.
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .custom { decoder in
+            let container = try decoder.singleValueContainer()
+            if let string = try? container.decode(String.self),
+               let date = ISO8601DateFormatter().date(from: string) {
+                return date
+            }
+            let seconds = try container.decode(Double.self)
+            return Date(timeIntervalSinceReferenceDate: seconds)
+        }
         if let data = try? Data(contentsOf: storeURL),
-           let payload = try? JSONDecoder().decode(StorePayload.self, from: data) {
+           let payload = try? decoder.decode(StorePayload.self, from: data) {
             self.app = payload.app
             self.devices = payload.devices
         } else {

@@ -23,6 +23,8 @@ public enum ReprogControlsV4Feature {
         public let additionalFlags: UInt8
 
         public var isReprogrammable: Bool { (flags & 0x10) != 0 }
+        /// The host can take over this control (temporary diversion).
+        public var isDivertable: Bool { (flags & 0x20) != 0 }
         public var isMouseButton: Bool { (flags & 0x01) != 0 }
         public var isFKey: Bool { (flags & 0x02) != 0 }
         public var isVirtual: Bool { (flags & 0x80) != 0 }
@@ -82,14 +84,16 @@ public enum ReprogControlsV4Feature {
         /// host-side remapping. Cleared on disconnect.
         public var diverted: Bool
         /// True → CID continues firing repeats while held (relevant for some buttons).
-        public var persistentDivert: Bool
+        /// Nil leaves it as it is, and has to when the control does not support it.
+        public var persistentDivert: Bool?
         /// True → "raw XY" reporting, only meaningful when control supports it.
-        public var rawXYDiverted: Bool
+        /// Nil leaves it as it is, and has to when the control does not support it.
+        public var rawXYDiverted: Bool?
         /// Optional remap CID — when nonzero the firmware reports this CID
         /// instead of its native one (host-side remap is the more flexible path).
         public var remap: UInt16
 
-        public init(cid: UInt16, diverted: Bool = false, persistentDivert: Bool = false, rawXYDiverted: Bool = false, remap: UInt16 = 0) {
+        public init(cid: UInt16, diverted: Bool = false, persistentDivert: Bool? = nil, rawXYDiverted: Bool? = nil, remap: UInt16 = 0) {
             self.cid = cid
             self.diverted = diverted
             self.persistentDivert = persistentDivert
@@ -100,7 +104,7 @@ public enum ReprogControlsV4Feature {
 
     /// `function = 0x2` — getControlReporting(cid).
     /// Wire format response (long): `[cid_hi, cid_lo, flags, remap_hi, remap_lo, ...]`
-    /// flags bits: 0x01 = persistentDiverted, 0x02 = diverted, 0x04 = rawXYDiverted.
+    /// flags bits: 0x01 = diverted, 0x04 = persistently diverted, 0x10 = raw XY diverted.
     public static func getReporting(
         on transport: HIDPPTransport,
         featureIndex: UInt8,
@@ -116,40 +120,35 @@ public enum ReprogControlsV4Feature {
         let remap = (UInt16(resp.params[3]) << 8) | UInt16(resp.params[4])
         return Reporting(
             cid: cid,
-            diverted: (flags & 0x02) != 0,
-            persistentDivert: (flags & 0x01) != 0,
-            rawXYDiverted: (flags & 0x04) != 0,
+            diverted: (flags & 0x01) != 0,
+            persistentDivert: (flags & 0x04) != 0,
+            rawXYDiverted: (flags & 0x10) != 0,
             remap: remap
         )
     }
 
     /// `function = 0x3` — setControlReporting(cid, flags, remap).
-    /// Wire format request: `[cid_hi, cid_lo, flag_mask, remap_hi, remap_lo]`
-    /// where bits we set match the get bitfield. The firmware ignores any bit
-    /// it doesn't understand; the mask says which bits we mean.
+    /// Wire format request: `[cid_hi, cid_lo, flags, remap_hi, remap_lo]`. Every flag has a second bit
+    /// right above it that says "change this one": 0x01/0x02 diverted, 0x04/0x08 persistently diverted,
+    /// 0x10/0x20 raw XY. A remap of 0 keeps the current one.
+    static func payload(_ reporting: Reporting) -> [UInt8] {
+        var flags: UInt8 = 0x02 | (reporting.diverted ? 0x01 : 0)
+        if let on = reporting.persistentDivert { flags |= 0x08 | (on ? 0x04 : 0) }
+        if let on = reporting.rawXYDiverted { flags |= 0x20 | (on ? 0x10 : 0) }
+        return [UInt8(reporting.cid >> 8), UInt8(reporting.cid & 0xFF), flags,
+                UInt8(reporting.remap >> 8), UInt8(reporting.remap & 0xFF)]
+    }
+
     @discardableResult
     public static func setReporting(
         on transport: HIDPPTransport,
         featureIndex: UInt8,
         reporting: Reporting
     ) async throws -> HIDPPResponse {
-        var flags: UInt8 = 0
-        // Hi nibble = "change-mask" (which bits to apply).  Lo nibble = values.
-        // We always set all three managed bits + remap (firmware is happy with
-        // an "all bits authoritative" write; matches Solaar's pattern).
-        let changeMask: UInt8 = 0xF0   // change persistent | diverted | rawXY | remap
-        if reporting.persistentDivert { flags |= 0x01 }
-        if reporting.diverted        { flags |= 0x02 }
-        if reporting.rawXYDiverted   { flags |= 0x04 }
-        let payload: [UInt8] = [
-            UInt8(reporting.cid >> 8), UInt8(reporting.cid & 0xFF),
-            changeMask | flags,
-            UInt8(reporting.remap >> 8), UInt8(reporting.remap & 0xFF)
-        ]
         return try await transport.sendLong(
             featureIndex: featureIndex,
             function: 0x3,
-            params: payload
+            params: payload(reporting)
         )
     }
 
@@ -161,8 +160,9 @@ public enum ReprogControlsV4Feature {
         public let pressedCIDs: Set<UInt16>
     }
 
-    public static func decodeButtonEvent(_ event: HIDPPResponse) -> ButtonEvent? {
-        guard event.swID == 0, event.function == 0x0 else { return nil }
+    /// `featureIndex` is where this device keeps 0x1B04. Battery, wheel and other events look just the same.
+    public static func decodeButtonEvent(_ event: HIDPPResponse, featureIndex: UInt8) -> ButtonEvent? {
+        guard event.swID == 0, event.featureIndex == featureIndex, event.function == 0x0 else { return nil }
         var pressed: Set<UInt16> = []
         // The params contain up to 4 currently-pressed CIDs (16-bit big-endian).
         // 0x0000 = no button.
@@ -177,8 +177,8 @@ public enum ReprogControlsV4Feature {
     }
 
     /// Decode a raw-XY notification (fn 0x1): signed 16-bit big-endian dx, dy.
-    public static func decodeRawXYEvent(_ event: HIDPPResponse) -> (dx: Int, dy: Int)? {
-        guard event.swID == 0, event.function == 0x1, event.params.count >= 4 else { return nil }
+    public static func decodeRawXYEvent(_ event: HIDPPResponse, featureIndex: UInt8) -> (dx: Int, dy: Int)? {
+        guard event.swID == 0, event.featureIndex == featureIndex, event.function == 0x1, event.params.count >= 4 else { return nil }
         let p = event.params
         let dx = Int(Int16(bitPattern: (UInt16(p[0]) << 8) | UInt16(p[1])))
         let dy = Int(Int16(bitPattern: (UInt16(p[2]) << 8) | UInt16(p[3])))

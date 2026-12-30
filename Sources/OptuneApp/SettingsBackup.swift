@@ -61,8 +61,18 @@ final class SettingsBackup: ObservableObject {
 
     // MARK: - Writing
 
+    /// Re-read the toggle and folder from the store. Importing settings
+    /// replaces `store.app` wholesale, and this object's copies were only
+    /// set at init, so backups kept going to the pre-import folder (or kept
+    /// running after an import that turned them off).
+    private func syncFromStore() {
+        enabled = store.app.backupEnabled
+        folderPath = store.app.backupFolderPath
+    }
+
     /// Called after every settings save; coalesces bursts and skips unchanged content.
     func scheduleWrite() {
+        syncFromStore()
         guard enabled, folderPath != nil else { return }
         pending?.cancel()
         pending = Task { [weak self] in
@@ -73,6 +83,7 @@ final class SettingsBackup: ObservableObject {
     }
 
     func writeNow() {
+        syncFromStore()
         guard let folderPath else { return }
         var devices = store.devices
         for i in devices.indices { devices[i].batteryHistory = [] }
@@ -87,7 +98,9 @@ final class SettingsBackup: ObservableObject {
             lastData = data
             lastBackup = Date()
             lastError = nil
+            OptuneLog.write(.info, "backup", "wrote settings backup")
         } catch {
+            OptuneLog.write(.error, "backup", "failed: \(error.localizedDescription)")
             lastError = error.localizedDescription
         }
     }
@@ -136,7 +149,7 @@ struct BackupSection: View {
                     title: "Automatic backup",
                     subtitle: "Keeps a copy of your settings in a folder you choose — iCloud Drive, a Git repo, anywhere. Includes device serial numbers and any shell-command remaps."
                 ) {
-                    tile("externaldrive.badge.icloud", .blue)
+                    tile("externaldrive.badge.icloud", .secondary)
                 } trailing: {
                     Toggle("", isOn: Binding(
                         get: { backup.enabled },
@@ -150,7 +163,7 @@ struct BackupSection: View {
                     title: backup.folderPath.map { ($0 as NSString).abbreviatingWithTildeInPath } ?? "No folder chosen",
                     subtitle: status
                 ) {
-                    tile("folder", .gray)
+                    tile("folder", .secondary)
                 } trailing: {
                     HStack(spacing: 6) {
                         Button("Choose…") { backup.chooseFolder() }

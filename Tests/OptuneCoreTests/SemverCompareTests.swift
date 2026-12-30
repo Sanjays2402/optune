@@ -49,3 +49,27 @@ final class SemverCompareTests: XCTestCase {
         XCTAssertEqual(SemverCompare.numericComponents("v1.2.3-rc1+sha.abc"), [1, 2, 3])
     }
 }
+
+final class SemverPreReleaseTests: XCTestCase {
+    func testPreReleaseIdentifiersOrder() {
+        XCTAssertTrue(SemverCompare.isVersion("1.0.0-rc.2", newerThan: "1.0.0-rc.1"))
+        XCTAssertFalse(SemverCompare.isVersion("1.0.0-rc.1", newerThan: "1.0.0-rc.2"))
+        XCTAssertTrue(SemverCompare.isVersion("1.0.0-beta.11", newerThan: "1.0.0-beta.2"))
+        XCTAssertTrue(SemverCompare.isVersion("1.0.0-rc.1", newerThan: "1.0.0-beta.11"))
+        // Shorter identifier list ranks below a longer one it prefixes.
+        XCTAssertTrue(SemverCompare.isVersion("1.0.0-alpha.1", newerThan: "1.0.0-alpha"))
+        // Numeric identifiers rank below alphanumeric ones.
+        XCTAssertTrue(SemverCompare.isVersion("1.0.0-alpha", newerThan: "1.0.0-1"))
+    }
+
+    func testHyphenInBuildMetadataIsNotPreRelease() {
+        XCTAssertFalse(SemverCompare.isVersion("1.2.3", newerThan: "1.2.3+build-7"))
+        XCTAssertFalse(SemverCompare.isVersion("1.2.3+build-7", newerThan: "1.2.3"))
+        XCTAssertTrue(SemverCompare.isVersion("1.2.3+build-7", newerThan: "1.2.3-rc.1"))
+    }
+
+    func testSurroundingWhitespaceIgnored() {
+        XCTAssertTrue(SemverCompare.isVersion(" v1.2.4 ", newerThan: "1.2.3"))
+        XCTAssertEqual(SemverCompare.numericComponents(" 1.2.3 "), [1, 2, 3])
+    }
+}

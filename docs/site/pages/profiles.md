@@ -2,88 +2,78 @@
 title: Per-app profiles
 section: Features
 order: 170
-description: Optune flips DPI, SmartShift, scroll mode, and button bindings when you switch focus. Powered by NSWorkspace activation observers.
-lede: One global profile, plus an unlimited number of per-app overrides. The flip happens the instant you Cmd-Tab — no polling, no daemon, no reload.
+description: Choose apps, set pointer and wheel controls, and create an optional default profile for other apps.
+lede: Give Safari and Preview a slower pointer or a notched wheel. One profile can cover both apps.
 ---
 
 # Per-app profiles
 
-## How it works
+## Create a profile
 
-Optune subscribes to `NSWorkspace.shared.notificationCenter` for `didActivateApplicationNotification`. Each time a different app comes to the front, the notification handler runs:
+1. Open **Settings → App Profiles**. Under **Auto-switch**, turn on **Apply profile when frontmost app changes**.
+2. Click **New profile** and give it a name, such as **Reading**.
+3. Under **Apps**, select Safari and Preview from the list of installed apps. To create a default profile for other apps, leave all apps unchecked.
+4. Under **Settings**, turn on **Set DPI** and choose a value your mouse supports. The example below uses 1200 DPI. For a notched wheel, turn on **Set wheel mode** and **Ratchet (notched)**.
+5. Click **Save**, then switch to either app. Open the menu bar dropdown to see the active profile's name.
 
-```swift
-let bundleID = app.bundleIdentifier ?? ""
-let profile = profileStore.profile(for: bundleID) ?? globalProfile
-deviceModel.apply(profile)
-```
+## Choose what changes
 
-`apply(profile)` is the same code path the Settings UI uses to push a new value, so there's no special "profile flip" pipeline to break. Whatever the UI can change, profiles can override.
+Each **Set** switch controls whether the profile includes that setting. For example, to turn SmartShift off in an app, turn on **Set SmartShift** and turn off **SmartShift enabled**. Leaving **Set SmartShift** off skips the setting entirely.
 
-## What a profile holds
+- **Set DPI** changes the sensor resolution (`dpi`).
+- **Set pointer speed** adjusts the speed multiplier (`pointerSpeed`).
+- **Set SmartShift** controls automatic switching between ratchet and free spin (`smartShiftEnabled`). When SmartShift is on, use the slider to choose a threshold from 1 to 50 (`smartShiftThreshold`).
+- **Set wheel direction** selects normal or inverted scrolling (`wheelInverted`).
+- **Set wheel mode** selects ratchet (`wheelRatchet` set to `true`) or free spin (`false`).
+- **Set side-wheel direction** lets you invert the thumb wheel (`thumbWheelInverted`).
 
-A profile is a Swift struct with optional fields. **Only fields you set get applied.** Anything left nil falls back to the global profile.
+Available effects depend on the device. [Button assignments](buttons.html) stay the same across apps.
 
-| Field | What it overrides |
-|---|---|
-| `dpi: Int?` | The active DPI preset value. |
-| `smartShiftEnabled: Bool?` | Whether SmartShift is on. |
-| `smartShiftThreshold: UInt8?` | The threshold value if SmartShift is on. |
-| `scrollMode: ScrollMode?` | Forces ratchet, free-spin, or smart. |
-| `bindings: [Control: RemapAction]?` | Per-button overrides for this app. |
+## When you switch apps
 
-Profiles are stored with the rest of Optune's settings in `~/Library/Application Support/Optune/settings.json`. Use the app (or Export/Import in the File menu) to change them — edits made to the file while Optune is running are overwritten.
+`AppProfileManager` listens for app activations from macOS. Its `matchProfile(for:)` method selects one profile in this order.
 
-## Leaving an app restores your settings
+1. The first profile whose `bundleIDs` contains the frontmost app's bundle ID wins.
+2. If none matches, the first profile with an empty `bundleIDs` array acts as the default.
+3. If neither exists, Optune clears the active profile and restores the settings it captured before the first profile took effect.
 
-When you switch to an app that has no matching profile (and there is no default profile), Optune puts back what you had before the first profile was applied — DPI, SmartShift, pointer speed and wheel settings. The menu bar dropdown shows the active profile's name while one is in use. Turning profiles off also restores your settings.
+The default applies only to unmatched apps. It does not fill in missing fields in another profile.
 
-## Common patterns
+> **Switching directly between profiles can leave settings in effect.** If Safari sets DPI to 1600 and Xcode sets only pointer speed, DPI can stay at 1600 in Xcode. Set DPI in both profiles if you want it to change. See [issue #21](https://github.com/Sanjays2402/optune/issues/21).
 
-**Final Cut Pro / Logic Pro** — boost DPI and force ratchet for precise scrubbing:
+## Pause automatic switching
 
-```json
-{
-  "com.apple.FinalCut": {
-    "dpi": 6400,
-    "scrollMode": "ratchet",
-    "smartShiftEnabled": false
-  }
-}
-```
+Turn off **Apply profile when frontmost app changes** to clear the active profile and restore your previous settings. Optune keeps all your profiles. When you turn the switch back on, it checks the app currently in front.
 
-**Safari / Chrome** — bind the back button to "Back" (instead of Mission Control):
+Restoration uses the DPI and SmartShift values Optune could read before applying the first profile, plus the saved pointer speed and wheel preferences for the primary device. Optune skips any values it could not capture.
 
-```json
-{
-  "com.apple.Safari": {
-    "bindings": {
-      "back": { "kind": "keystroke", "keyCode": 123, "modifiers": ["cmd"] }
-    }
-  }
-}
-```
+## How profiles are stored
 
-**Xcode** — heavy keystroke sets (Build, Run, Stop) on the gesture button:
+Optune saves profiles in `~/Library/Application Support/Optune/settings.json`. The `app` object holds the `appProfilesEnabled` switch and the ordered `appProfiles` array. Each `AppProfile` has a UUID (`id`), a `name`, a list of app bundle IDs and the settings you chose.
+
+In this example, Safari and Preview use **Reading**. The empty list in **Other apps** makes it the default. Use the editor to make changes so you keep your other settings.
 
 ```json
 {
-  "com.apple.dt.Xcode": {
-    "bindings": {
-      "gesture_up": { "kind": "keystroke", "keyCode": 11, "modifiers": ["cmd"] }
-    }
-  }
+  "app": {
+    "appProfilesEnabled": true,
+    "appProfiles": [
+      {
+        "id": "75248280-D360-4480-8AE5-0C645C6B2658",
+        "name": "Reading",
+        "bundleIDs": ["com.apple.Safari", "com.apple.Preview"],
+        "dpi": 1200,
+        "wheelRatchet": true
+      },
+      {
+        "id": "240C47F2-FDC3-45BB-AE77-9D0FB0316D36",
+        "name": "Other apps",
+        "bundleIDs": [],
+        "dpi": 1600,
+        "wheelRatchet": false
+      }
+    ]
+  },
+  "devices": []
 }
 ```
-
-## Debouncing
-
-Cmd-Tab between two apps fast and macOS fires multiple activation events in milliseconds. Optune debounces with a 50 ms window — only the **last** activation in any 50 ms burst triggers a profile flip. This keeps the firmware from getting hammered.
-
-## Picker
-
-Settings → **Per-App Profiles** → **+** opens a system app picker. The picker filters to running + installed apps and remembers your last choice. Bundle IDs are stored — renaming or moving the app doesn't break the profile.
-
-## Export / import
-
-Cmd-Shift-E exports your **entire** Optune state — global profile, all per-app profiles, button bindings, presets — to a JSON file. Cmd-Shift-I imports one. Useful for migrating to a new Mac without reconfiguring.

@@ -50,10 +50,10 @@ struct WheelPane: View {
                     ) {
                         ZStack {
                             RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .fill(Color.teal.opacity(0.14))
+                                .fill(Color.primary.opacity(0.06))
                             Image(systemName: "circle.dotted.circle")
                                 .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(.teal)
+                                .foregroundStyle(.secondary)
                         }
                         .frame(width: 22, height: 22)
                     } trailing: {
@@ -72,10 +72,10 @@ struct WheelPane: View {
                     ) {
                         ZStack {
                             RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .fill(Color.indigo.opacity(0.14))
+                                .fill(Color.primary.opacity(0.06))
                             Image(systemName: "arrow.up.arrow.down")
                                 .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(.indigo)
+                                .foregroundStyle(.secondary)
                         }
                         .frame(width: 22, height: 22)
                     } trailing: {
@@ -96,7 +96,7 @@ struct WheelPane: View {
             }
         }
         .padding(OptuneDesign.Spacing.xl)
-        .glassSurface(cornerRadius: OptuneDesign.Radius.card)
+        .surface(cornerRadius: OptuneDesign.Radius.card)
     }
 
     @ViewBuilder
@@ -152,7 +152,7 @@ struct WheelPane: View {
             }
         }
         .padding(OptuneDesign.Spacing.xl)
-        .glassSurface(cornerRadius: OptuneDesign.Radius.card)
+        .surface(cornerRadius: OptuneDesign.Radius.card)
     }
 
     @ViewBuilder
@@ -182,10 +182,10 @@ struct WheelPane: View {
                     ) {
                         ZStack {
                             RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .fill(Color.purple.opacity(0.14))
+                                .fill(Color.primary.opacity(0.06))
                             Image(systemName: "arrow.left.arrow.right")
                                 .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(.purple)
+                                .foregroundStyle(.secondary)
                         }
                         .frame(width: 22, height: 22)
                     } trailing: {
@@ -204,10 +204,10 @@ struct WheelPane: View {
                     ) {
                         ZStack {
                             RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .fill(Color.pink.opacity(0.14))
+                                .fill(Color.primary.opacity(0.06))
                             Image(systemName: "arrow.left.arrow.right.circle")
                                 .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(.pink)
+                                .foregroundStyle(.secondary)
                         }
                         .frame(width: 22, height: 22)
                     } trailing: {
@@ -228,7 +228,7 @@ struct WheelPane: View {
             }
         }
         .padding(OptuneDesign.Spacing.xl)
-        .glassSurface(cornerRadius: OptuneDesign.Radius.card)
+        .surface(cornerRadius: OptuneDesign.Radius.card)
     }
 
     private var currentSpeed: Double? {
@@ -297,7 +297,7 @@ struct HostsPane: View {
                     Spacer()
                 }
                 .padding(OptuneDesign.Spacing.lg)
-                .glassSurface(cornerRadius: OptuneDesign.Radius.group)
+                .surface(cornerRadius: OptuneDesign.Radius.group)
             }
         }
         .alert("Switch host?", isPresented: Binding(
@@ -337,7 +337,7 @@ struct HostsPane: View {
         }
         .frame(maxWidth: .infinity)
         .padding(OptuneDesign.Spacing.xxl)
-        .glassCard(tint: .gray)
+        .card()
     }
 }
 
@@ -399,8 +399,9 @@ struct GeneralPane: View {
     @State private var notifyEnabled: Bool = SettingsStore.shared.app.lowBatteryNotificationsEnabled
     @State private var thresholdDraft: Double = Double(SettingsStore.shared.app.lowBatteryThreshold)
     @State private var launchAtLogin: Bool = LoginItem.isEnabled
+    @State private var autoApplyOnReconnect: Bool = SettingsStore.shared.app.autoApplyOnReconnect
+    @AppStorage("showMenuBarPercent") private var showMenuBarPercent = true
     @State private var nicknameDraft: String = ""
-    @State private var showResetConfirm = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: OptuneDesign.Spacing.xl) {
@@ -488,10 +489,10 @@ struct GeneralPane: View {
                     ) {
                         ZStack {
                             RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .fill(Color.purple.opacity(0.14))
+                                .fill(Color.primary.opacity(0.06))
                             Image(systemName: "power")
                                 .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(.purple)
+                                .foregroundStyle(.secondary)
                         }
                         .frame(width: 22, height: 22)
                     } trailing: {
@@ -508,6 +509,70 @@ struct GeneralPane: View {
                 }
             }
 
+            // Reconnect restore
+            VStack(alignment: .leading, spacing: 0) {
+                SectionHeader("On reconnect")
+                InsetGroup {
+                    InsetRow(
+                        title: "Restore saved settings",
+                        subtitle: "Re-applies your saved DPI, SmartShift, pointer speed, wheel and thumb-wheel settings when a device wakes or reconnects."
+                    ) {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .fill(Color.accentColor.opacity(0.14))
+                            Image(systemName: "arrow.clockwise.circle")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(Color.accentColor)
+                        }
+                        .frame(width: 22, height: 22)
+                    } trailing: {
+                        Toggle("", isOn: $autoApplyOnReconnect)
+                            .toggleStyle(.switch)
+                            .controlSize(.small)
+                            .labelsHidden()
+                            .onChange(of: autoApplyOnReconnect) { _, new in
+                                SettingsStore.shared.updateApp { $0.autoApplyOnReconnect = new }
+                            }
+                    }
+                    if autoApplyOnReconnect {
+                        GroupDivider()
+                        InsetRow(
+                            title: "Apply now",
+                            subtitle: "Push the saved settings to the primary device without reconnecting."
+                        ) {
+                            ZStack {
+                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    .fill(Color.primary.opacity(0.06))
+                                Image(systemName: "arrow.down.to.line")
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .foregroundStyle(.secondary)
+                            }
+                            .frame(width: 22, height: 22)
+                        } trailing: {
+                            Button("Apply saved settings") {
+                                model.restoreSavedSettingsNow()
+                            }
+                            .buttonStyle(.ghost)
+                            .disabled(model.primaryDevice == nil)
+                        }
+                    }
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 0) {
+                SectionHeader("Menu bar")
+                InsetGroup {
+                    InsetRow(title: "Show battery percentage", subtitle: "Next to the icon in the menu bar.") {
+                        EmptyView()
+                    } trailing: {
+                        Toggle("Show battery percentage", isOn: $showMenuBarPercent)
+                            .toggleStyle(.switch)
+                            .controlSize(.small)
+                            .labelsHidden()
+                    }
+                }
+            }
+
             AutomationSection()
 
             BackupSection()
@@ -517,15 +582,7 @@ struct GeneralPane: View {
                 SectionHeader("Device")
                 InsetGroup {
                     nicknameRow
-                    GroupDivider()
-                    resetRow
                 }
-            }
-            .alert("Factory-reset device?", isPresented: $showResetConfirm) {
-                Button("Cancel", role: .cancel) { }
-                Button("Reset", role: .destructive) { model.factoryReset() }
-            } message: {
-                Text("This calls 0x0020 reset and clears button assignments, DPI presets, and the friendly name on the device.")
             }
         }
         .onAppear {
@@ -567,37 +624,6 @@ struct GeneralPane: View {
                 .buttonStyle(.ghost)
                 .disabled(nicknameDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
-        }
-        .padding(.horizontal, OptuneDesign.Spacing.lg - 2)
-        .padding(.vertical, OptuneDesign.Spacing.md)
-    }
-
-    private var resetRow: some View {
-        HStack(spacing: OptuneDesign.Spacing.md) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(Color.red.opacity(0.14))
-                Image(systemName: "arrow.counterclockwise")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.red)
-            }
-            .frame(width: 22, height: 22)
-
-            VStack(alignment: .leading, spacing: 1) {
-                Text("Factory reset").font(OptuneDesign.Typography.body)
-                Text("Erases on-device customizations: DPI presets, button assignments, friendly name, hi-res wheel mode.")
-                    .font(OptuneDesign.Typography.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer()
-            Button(role: .destructive) {
-                showResetConfirm = true
-            } label: {
-                Label("Reset device", systemImage: "exclamationmark.triangle")
-            }
-            .buttonStyle(.ghost(tint: .red))
         }
         .padding(.horizontal, OptuneDesign.Spacing.lg - 2)
         .padding(.vertical, OptuneDesign.Spacing.md)

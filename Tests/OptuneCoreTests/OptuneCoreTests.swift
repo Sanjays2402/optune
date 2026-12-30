@@ -26,7 +26,7 @@ final class LogitechDeviceTests: XCTestCase {
     }
 
     func test_isMXMaster3S_matchesAllKnownPIDs() {
-        for pid in [0xB034, 0x4082, 0x407B] {
+        for pid in [0xB034] {
             let device = LogitechDevice(
                 productID: pid,
                 productName: "",

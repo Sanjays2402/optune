@@ -148,27 +148,51 @@ public enum DeviceFriendlyNameFeature {
         return name.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    /// The exact bytes `setName` will write: printable ASCII only, trimmed,
+    /// capped at `maxLength`. Filtering happens before the cap so a name
+    /// full of emoji does not spend its whole budget on characters that
+    /// get dropped anyway.
+    static func sanitizedBytes(for name: String) -> [UInt8] {
+        let printable = name.utf8.filter { $0 >= 0x20 && $0 < 0x7F }
+        // Trim spaces left exposed by dropped characters at either end.
+        var bytes = Array(printable)
+        while bytes.first == 0x20 { bytes.removeFirst() }
+        while bytes.last == 0x20 { bytes.removeLast() }
+        return Array(bytes.prefix(maxLength))
+    }
+
     @discardableResult
     public static func setName(
         on transport: HIDPPTransport,
         featureIndex: UInt8,
         name: String
     ) async throws -> String {
-        let clamped = String(name.prefix(maxLength))
-        let bytes = Array(clamped.utf8.filter { $0 >= 0x20 && $0 < 0x7F })
-        // Function 0x2 = setFriendlyName(offset, name...). Send in 14-char chunks.
+        let bytes = sanitizedBytes(for: name)
+        if bytes.isEmpty {
+            // Clearing the name: write a NUL terminator at offset 0. The old
+            // code sent nothing at all, so the old name silently survived,
+            // and it returned the unfiltered input as if it had applied.
+            _ = try await transport.sendLong(
+                featureIndex: featureIndex,
+                function: 0x3,
+                params: [0, 0]
+            )
+            return ""
+        }
+        // Function 0x3 = setFriendlyName(offset, name...). Send in 14-char chunks.
         var offset: UInt8 = 0
         var i = 0
         while i < bytes.count {
             let slice = Array(bytes[i..<min(i + 14, bytes.count)])
             _ = try await transport.sendLong(
                 featureIndex: featureIndex,
-                function: 0x2,
+                function: 0x3,
                 params: [offset] + slice
             )
             i += slice.count
             offset = UInt8(i)
         }
-        return clamped
+        // Report the name the device has now, not the one it was asked to take.
+        return try await getName(on: transport, featureIndex: featureIndex)
     }
 }

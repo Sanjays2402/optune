@@ -380,7 +380,7 @@ struct KeyboardPane: View {
                             title: "Backlight",
                             subtitle: "Turn the keyboard backlight on or off."
                         ) {
-                            iconBlock("light.max", tint: .mint)
+                            iconBlock("light.max", tint: .secondary)
                         } trailing: {
                             Toggle("", isOn: $blEnabled)
                                 .toggleStyle(.switch)
@@ -396,7 +396,7 @@ struct KeyboardPane: View {
                                 title: "Mode",
                                 subtitle: "Auto fades when you stop typing. Always on holds at the level below."
                             ) {
-                                iconBlock("sun.max", tint: .yellow)
+                                iconBlock("sun.max", tint: .secondary)
                             } trailing: {
                                 Picker("", selection: $blMode) {
                                     Text("Auto").tag(UInt8(1))
@@ -414,7 +414,7 @@ struct KeyboardPane: View {
                                 title: "Brightness",
                                 subtitle: "Level 0 = off. Top of range varies by model (typically 7)."
                             ) {
-                                iconBlock("dial.high", tint: .orange)
+                                iconBlock("dial.high", tint: .secondary)
                             } trailing: {
                                 HStack(spacing: 8) {
                                     Slider(value: $blLevel, in: 0...Double(blMax), step: 1, onEditingChanged: { editing in
@@ -447,7 +447,7 @@ struct KeyboardPane: View {
                                 ? "When off, the F-row defaults to brightness, volume, and other media keys."
                                 : "Read-only: this keyboard reports Fn-lock as not user-invertible."
                         ) {
-                            iconBlock("keyboard", tint: .indigo)
+                            iconBlock("keyboard", tint: .secondary)
                         } trailing: {
                             Toggle("", isOn: $fnLockOn)
                                 .toggleStyle(.switch)
@@ -513,7 +513,7 @@ struct OnboardPane: View {
                             title: "Run from",
                             subtitle: "Host mode uses the settings above. Onboard runs the slot you pick below — settings persist with the mouse across machines."
                         ) {
-                            iconBlock("internaldrive", tint: .purple)
+                            iconBlock("internaldrive", tint: .secondary)
                         } trailing: {
                             Picker("", selection: $mode) {
                                 Text("Host").tag(UInt8(2))
@@ -533,7 +533,7 @@ struct OnboardPane: View {
                                 title: "Active slot",
                                 subtitle: "The mouse stores up to \(count) profile\(count == 1 ? "" : "s") in flash. Slot 1 is the factory default."
                             ) {
-                                iconBlock("number.circle", tint: .pink)
+                                iconBlock("number.circle", tint: .secondary)
                             } trailing: {
                                 Picker("", selection: $slot) {
                                     ForEach(1...max(count, 1), id: \.self) { i in
@@ -561,7 +561,7 @@ struct OnboardPane: View {
                         title: "Current state",
                         subtitle: onboardStatusSubtitle
                     ) {
-                        iconBlock("dot.radiowaves.left.and.right", tint: .green)
+                        iconBlock("dot.radiowaves.left.and.right", tint: .secondary)
                     } trailing: {
                         EmptyView()
                     }
@@ -606,6 +606,7 @@ struct NotificationsPane: View {
     @State private var threshold: Double = Double(SettingsStore.shared.app.lowBatteryThreshold)
     @State private var connectionAlerts: Bool = SettingsStore.shared.app.connectionNotificationsEnabled
     @State private var hostAlerts: Bool = SettingsStore.shared.app.hostSwitchNotificationsEnabled
+    @State private var chargedAlerts: Bool = SettingsStore.shared.app.chargedNotificationsEnabled
 
     var body: some View {
         VStack(alignment: .leading, spacing: OptuneDesign.Spacing.xl) {
@@ -618,10 +619,25 @@ struct NotificationsPane: View {
                 SectionHeader("Battery")
                 InsetGroup {
                     InsetRow(
+                        title: "Fully charged",
+                        subtitle: "Alert when charging reaches 100%."
+                    ) {
+                        iconBlock("battery.100.bolt", tint: .secondary)
+                    } trailing: {
+                        Toggle("", isOn: $chargedAlerts)
+                            .toggleStyle(.switch)
+                            .controlSize(.small)
+                            .labelsHidden()
+                            .onChange(of: chargedAlerts) { _, new in
+                                SettingsStore.shared.updateApp { $0.chargedNotificationsEnabled = new }
+                            }
+                    }
+                    GroupDivider()
+                    InsetRow(
                         title: "Low-battery alerts",
                         subtitle: "Fires once per drain cycle when a device drops below the threshold."
                     ) {
-                        iconBlock("battery.25", tint: .red)
+                        iconBlock("battery.25", tint: .secondary)
                     } trailing: {
                         Toggle("", isOn: $lowBattery)
                             .toggleStyle(.switch)
@@ -638,7 +654,7 @@ struct NotificationsPane: View {
                             title: "Threshold",
                             subtitle: "Alert when battery falls below this percentage."
                         ) {
-                            iconBlock("gauge.with.dots.needle.bottom.50percent", tint: .orange)
+                            iconBlock("gauge.with.dots.needle.bottom.50percent", tint: .secondary)
                         } trailing: {
                             HStack(spacing: 8) {
                                 Slider(value: $threshold, in: 5...50, step: 5,
@@ -667,7 +683,7 @@ struct NotificationsPane: View {
                         title: "Connection changes",
                         subtitle: "Alert when a device reconnects after a wireless dropout."
                     ) {
-                        iconBlock("wave.3.right", tint: .green)
+                        iconBlock("wave.3.right", tint: .secondary)
                     } trailing: {
                         Toggle("", isOn: $connectionAlerts)
                             .toggleStyle(.switch)
@@ -682,7 +698,7 @@ struct NotificationsPane: View {
                         title: "Host switches",
                         subtitle: "Alert when a multi-host device flips to a different paired computer."
                     ) {
-                        iconBlock("rectangle.connected.to.line.below", tint: .indigo)
+                        iconBlock("rectangle.connected.to.line.below", tint: .secondary)
                     } trailing: {
                         Toggle("", isOn: $hostAlerts)
                             .toggleStyle(.switch)
@@ -702,7 +718,7 @@ struct NotificationsPane: View {
                         title: "Open System Settings",
                         subtitle: "Configure delivery, sound, and Focus filters per category."
                     ) {
-                        iconBlock("gear", tint: .gray)
+                        iconBlock("gear", tint: .secondary)
                     } trailing: {
                         Button("Open…") {
                             if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension") {
@@ -780,7 +796,7 @@ struct UpdatesPane: View {
                         title: "Automatic checks",
                         subtitle: "Background check daily on launch."
                     ) {
-                        iconBlock("clock.arrow.circlepath", tint: .blue)
+                        iconBlock("clock.arrow.circlepath", tint: .secondary)
                     } trailing: {
                         Toggle("", isOn: $auto)
                             .toggleStyle(.switch)
@@ -795,7 +811,7 @@ struct UpdatesPane: View {
                         title: "Open Releases page",
                         subtitle: "Browse all builds on GitHub."
                     ) {
-                        iconBlock("safari", tint: .indigo)
+                        iconBlock("safari", tint: .secondary)
                     } trailing: {
                         Button("Open") {
                             NSWorkspace.shared.open(URL(string: "https://github.com/Sanjays2402/optune/releases")!)

@@ -16,6 +16,9 @@ public struct LogitechDevice: Sendable, Identifiable, Hashable {
     public let usagePage: Int
     public let usage: Int
     public let locationID: UInt64?
+    /// IOKit's ID for this connection. A device that drops off and comes back gets a new one, even when
+    /// everything else about it is the same.
+    public let registryID: UInt64?
 
     public init(
         id: UUID = UUID(),
@@ -26,7 +29,8 @@ public struct LogitechDevice: Sendable, Identifiable, Hashable {
         transport: String? = nil,
         usagePage: Int,
         usage: Int,
-        locationID: UInt64? = nil
+        locationID: UInt64? = nil,
+        registryID: UInt64? = nil
     ) {
         self.id = id
         self.productID = productID
@@ -37,6 +41,7 @@ public struct LogitechDevice: Sendable, Identifiable, Hashable {
         self.usagePage = usagePage
         self.usage = usage
         self.locationID = locationID
+        self.registryID = registryID
     }
 
     /// Best-guess human label even when IOKit returns no `kIOHIDProductKey`.
@@ -80,7 +85,10 @@ public enum HIDEnumerator {
             .map(makeDevice(_:))
             .sorted { lhs, rhs in
                 if lhs.productID != rhs.productID { return lhs.productID < rhs.productID }
-                return lhs.displayName < rhs.displayName
+                if lhs.displayName != rhs.displayName { return lhs.displayName < rhs.displayName }
+                // The interfaces of one device share all of the above. IOKit hands them out as an
+                // unordered set, so without this the order would change from one look to the next.
+                return (lhs.registryID ?? 0) < (rhs.registryID ?? 0)
             }
     }
 
@@ -93,8 +101,14 @@ public enum HIDEnumerator {
             transport: stringProperty(device, key: kIOHIDTransportKey),
             usagePage: intProperty(device, key: kIOHIDPrimaryUsagePageKey) ?? 0,
             usage: intProperty(device, key: kIOHIDPrimaryUsageKey) ?? 0,
-            locationID: uint64Property(device, key: kIOHIDLocationIDKey)
+            locationID: uint64Property(device, key: kIOHIDLocationIDKey),
+            registryID: registryID(of: device)
         )
+    }
+
+    static func registryID(of device: IOHIDDevice) -> UInt64? {
+        var id: UInt64 = 0
+        return IORegistryEntryGetRegistryEntryID(IOHIDDeviceGetService(device), &id) == KERN_SUCCESS ? id : nil
     }
 
     private static func stringProperty(_ device: IOHIDDevice, key: String) -> String? {

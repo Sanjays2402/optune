@@ -5,6 +5,97 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), version
 
 ## [Unreleased]
 
+## [0.13.0] — 2026-12-29
+
+### Added
+- **Saved settings come back on reconnect:** with General → On reconnect → Restore saved settings on, Optune re-applies
+  your DPI, SmartShift (with its threshold), pointer speed, wheel and thumb-wheel settings when a mouse wakes or
+  reconnects. Settings that already match the device are left alone, and **Apply saved settings** pushes them on demand.
+
+### Fixed
+- Toggling SmartShift from the menu bar, a button, `optune://smartshift/…` or `optune smartshift --enable` keeps the
+  threshold the wheel is using instead of resetting it to 25.
+- `optune smartshift --enable|--disable --json` prints JSON instead of ignoring `--json`.
+- Choosing a DPI is remembered as your preferred DPI. Per-app profiles no longer overwrite the saved device
+  preferences.
+- Gesture buttons no longer pick up raw movement while paused or when no gesture is being tracked, and a second
+  gesture button cannot cut an active gesture short.
+- `optune thumbwheel` text output names the device.
+
+## [0.12.0] — 2026-12-28
+
+### Added
+- **SmartShift switch in the menu bar**, so it takes one click.
+- **Fully charged alert**, off until you turn it on under Notifications.
+- **Menu bar percentage** can be hidden (General).
+- **`optune status`**: battery, DPI and SmartShift of every connected device in one command, with `--json`.
+
+## [0.11.0] — 2026-12-27
+
+### Added
+- **More button actions:** lock screen, three kinds of screenshot, emoji, zoom, Escape, Return, minimize, hide and quit.
+- **Swipe distance:** choose how far a gesture-button swipe has to go (Buttons page).
+- **Battery history export** as a CSV file (Devices page).
+
+### Removed
+- **Factory reset**, in the app and as `optune reset`. It never reset anything: the command it sent only reads a value.
+
+## [0.10.1] — 2026-12-27
+
+### Changed
+- New logo and app icon.
+
+### Fixed
+- Long action names on the button map wrap instead of being cut off.
+- The "Verify download" command in the release notes works: the checksum files no longer point into a build folder.
+
+## [0.10.0] — 2026-12-27
+
+### Fixed — the released app
+- The app left out its own device list, and ended as soon as it looked for it, which it does when a Logitech device is
+  connected. The list is now packaged, and a missing file no longer ends the program. CI starts the packaged tool to be sure.
+- The `optune` command was documented as part of the app but was not in it.
+
+### Fixed — talking to devices
+Several commands used the wrong function or bit, so they did nothing or read something else. They are now checked by tests
+against the layouts used by the Linux kernel, libratbag, logiops and Solaar.
+- **Button remapping and gestures**: the flags said "do not divert".
+- **SmartShift** on the 3S and 4 read the capabilities instead of the state, and "write" was a read. Changing the threshold
+  no longer touches the torque. The older SmartShift of the MX Master, 2S and 3 is supported too.
+- **Ratchet and free spin** go through SmartShift, the only feature that can switch them. **Scroll direction** used a bit that means nothing.
+- **Hosts**: count, current slot and names were read from the wrong places.
+- **Onboard profiles**: every status check called the function that *sets* the mode.
+- **Keyboard backlight**: mode and level were misread, and a change erased the timeouts.
+- **Errors** a device reports are recognised, instead of running into a timeout one second later.
+- A reply meant for another program that uses the same device could be taken for our own.
+- Buttons work again after the mouse slept, was switched off or came back from another computer.
+- Possible crashes when a connection is closed while a report is still on its way, or cannot be opened at all.
+- With a mouse and a keyboard connected, one could end up with the settings of the other.
+- MX Vertical and MX Master 3 IDs were also listed under the MX Master 3S.
+- Device writes that fail are in the diagnostic log.
+
+### Added
+- **Models Optune does not know yet** work, with whatever they report about themselves. DPI goes as far as the sensor does.
+- **Battery of older mice** (feature 0x1000).
+- **Search** in the list of button actions.
+
+### Changed
+- **New look**: solid surfaces, one accent, separately tuned light and dark. The Buttons page shows a photograph of the mouse.
+  See `DESIGN.md`.
+- New app icon.
+
+### Added — Local diagnostic log
+- Optune keeps a diagnostic log **only on this Mac** (`~/Library/Logs/Optune/`), redacted for serial numbers, nicknames and the home folder path. It is never uploaded.
+- Settings → About shows the recent log in a read-only box with the notice "saved on this Mac only", plus Refresh, Show in Finder and Clear buttons.
+- **Copy diagnostics** now includes the recent log, so bug reports carry the detail.
+
+### Fixed
+- **Next Track and Previous Track** media keys sent Fast-forward and Rewind (wrong IOKit key-type codes).
+
+### Added — DPI step back
+- **⌃⌥[** steps to the previous saved DPI stage (⌃⌥D still goes to the next one), and `optune://dpi/prev` does the same
+  from Shortcuts or scripts. Both are in the DPI hotkey setting under Pointer.
+
 ## [0.9.0] — 2026-10-07
 
 ### Added — Button actions

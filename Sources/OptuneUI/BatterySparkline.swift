@@ -1,8 +1,8 @@
 import SwiftUI
 import OptuneCore
 
-/// Smooth battery trend line with a soft area fill, faint guides at 25/50/75 %
-/// and a glowing marker on the latest reading.
+/// Smooth battery trend line with a faint area below it, guides at 25/50/75 %
+/// and a marker on the latest reading.
 public struct BatterySparkline: View {
     public let samples: [BatterySample]
     public let height: CGFloat
@@ -51,18 +51,15 @@ public struct BatterySparkline: View {
             area.addLine(to: CGPoint(x: pts[0].x, y: size.height))
             area.closeSubpath()
             ctx.fill(area, with: .linearGradient(
-                Gradient(colors: [Color.accentColor.opacity(0.28), Color.accentColor.opacity(0.0)]),
+                Gradient(colors: [Color.accentColor.opacity(0.14), Color.accentColor.opacity(0.0)]),
                 startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
-            ctx.stroke(line, with: .linearGradient(
-                Gradient(colors: [.green, .accentColor]),
-                startPoint: .zero, endPoint: CGPoint(x: size.width, y: 0)),
-                style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+            ctx.stroke(line, with: .color(.accentColor), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
 
             let tip = pts[pts.count - 1]
-            ctx.fill(Path(ellipseIn: CGRect(x: tip.x - 6, y: tip.y - 6, width: 12, height: 12)),
-                     with: .color(.accentColor.opacity(0.25)))
+            ctx.fill(Path(ellipseIn: CGRect(x: tip.x - 5, y: tip.y - 5, width: 10, height: 10)),
+                     with: .color(OptuneDesign.Palette.surface))
             ctx.fill(Path(ellipseIn: CGRect(x: tip.x - 3, y: tip.y - 3, width: 6, height: 6)),
-                     with: .color(.white))
+                     with: .color(.accentColor))
         }
         .frame(height: height)
     }

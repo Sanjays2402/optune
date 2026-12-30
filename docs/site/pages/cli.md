@@ -10,150 +10,55 @@ lede: Every feature in Optune ships with a CLI command. The GUI and the CLI both
 
 ## Install
 
-The CLI ships inside the app bundle at `Optune.app/Contents/Resources/optune`. The Homebrew cask symlinks it into `/opt/homebrew/bin/optune` automatically. If you used the DMG, run:
+The tool is inside the app, at `Optune.app/Contents/MacOS/optune`. Link it to somewhere on your path:
 
 ```bash
-sudo ln -sf /Applications/Optune.app/Contents/Resources/optune /usr/local/bin/optune
+sudo ln -sf /Applications/Optune.app/Contents/MacOS/optune /usr/local/bin/optune
 ```
 
 ## Commands
 
-### `optune devices`
-
-List every Logitech device IOKit can see, with HID++ feature support.
-
-```
-optune devices
-optune devices --json
-```
-
-Output: name, transport (BLE / USB / RF), HID++ version, supported feature IDs.
-
-### `optune doctor`
-
-Diagnostic dump. Lists every HID interface, attempts a feature-set query on each, and prints permission state.
-
-```
-optune doctor
-```
-
-Run this first when something doesn't work.
-
-### `optune battery`
-
-```
-optune battery
-optune battery --device "MX Master 3S"
-optune battery --json
-```
-
-### `optune dpi`
-
-```
-optune dpi                          # show current + range
-optune dpi --set 1600               # set to 1600 DPI
-optune dpi --device "MX Master 3S" --set 4000
-```
-
-### `optune smartshift`
-
-```
-optune smartshift                   # show state
-optune smartshift --enable
-optune smartshift --disable
-optune smartshift --threshold 60    # 1..255
-```
-
-### `optune buttons`
-
-```
-optune buttons                          # list controls + bindings
-optune buttons --catalog                # full action catalog
-optune buttons --bind back=mission_control
-optune buttons --reset-all
-```
-
-### `optune hosts`
-
-```
-optune hosts
-optune hosts --switch 2
-```
-
-### `optune onboard`
-
-```
-optune onboard                       # show mode + slot
-optune onboard --mode host
-optune onboard --mode onboard
-optune onboard --slot 1
-```
-
-### `optune backlight`
-
-```
-optune backlight
-optune backlight --mode reactive --level 60
-```
-
-### `optune fnlock`
-
-```
-optune fnlock --enable
-optune fnlock --disable
-```
-
-## Global flags
-
-| Flag | Effect |
+| Command | What it does |
 |---|---|
-| `--device <name>` | Target a specific device when you have multiple. Matches a substring of the model name. |
-| `--json` | Emit machine-readable JSON instead of pretty text. Stable across versions — write your scripts against this. |
-| `--verbose` | Log every HID++ frame to stderr. Useful when filing a bug. |
+| `optune devices [--all] [--json]` | List the Logitech devices macOS sees. `--all` includes every interface. |
+| `optune doctor` | Check that a device is there, answers, and what it can do. Start here when something is wrong. |
+| `optune status [--json]` | Battery, DPI and SmartShift of every connected device |
+| `optune battery [--json]` | Charge and charging state |
+| `optune fw [--json]` | Firmware versions |
+| `optune dpi [--value 1600] [--json]` | Read or set the sensitivity |
+| `optune speed [1.2]` | Read or set the pointer speed, 0.4 to 2.0 |
+| `optune rate [500] [--json]` | Read or set the polling rate in Hz |
+| `optune smartshift [--enable \| --disable] [--threshold 1…50] [--json]` | SmartShift |
+| `optune wheel [--ratchet \| --freespin] [--invert] [--json]` | Wheel mode. `--invert` flips the current direction. |
+| `optune thumbwheel [--divert \| --native] [--invert] [--json]` | Thumb wheel |
+| `optune buttons [--include-fixed] [--json]` | List the buttons that can be reassigned. Assigning them is done in the app. |
+| `optune name ["New name"]` | Read or set the name stored on the device |
+| `optune host list [--json]` | The computers the device is paired with |
+| `optune host switch 1` | Move to another one. Slots count from 0. |
+| `optune profile [--json]` | State of the onboard profiles |
+| `optune monitor [--interval 10] [--samples 5]` | Print readings until stopped |
+| `optune export` | Everything the device reports, as JSON |
 
-## Exit codes
+`optune <command> --help` has the details.
 
-| Code | Meaning |
-|---|---|
-| 0 | Success |
-| 1 | Generic failure (HID++ error, device not found) |
-| 2 | Permission denied (Input Monitoring not granted) |
-| 3 | Feature not supported on this device |
+## More than one device
 
-## Scripting examples
+Optune takes the best known one. Name another by its product ID, which `optune devices` prints:
 
-**Notify when battery drops below 15%:**
+```bash
+optune battery --pid 0xB034
+```
+
+## Notify when the battery is low
 
 ```bash
 #!/bin/bash
-pct=$(optune battery --json | jq -r '.[0].percent')
+pct=$(optune battery --json | jq .percent)
 if (( pct < 15 )); then
-  osascript -e "display notification \"Battery $pct%\" with title \"Mouse\""
+  osascript -e "display notification \"$pct% left\" with title \"Mouse battery\""
 fi
 ```
 
-**Daily report into your timeseries database:**
+## See the traffic
 
-```bash
-optune battery --json | curl -X POST -d @- https://your-tsdb/ingest
-```
-
-## Polling rate
-
-```bash
-optune rate            # read the current and supported rates
-optune rate 1000       # set the polling rate in Hz (the closest supported rate is used)
-optune rate --json
-```
-
-Only devices that expose HID++ Report Rate (`0x8060`) support this; on others the command reports that the feature is missing.
-
-## Shell completions
-
-The CLI is built on swift-argument-parser, which can print a completion script:
-
-```bash
-optune --generate-completion-script zsh  > ~/.zsh/completions/_optune    # zsh
-optune --generate-completion-script bash > ~/.bash_completion.d/optune    # bash
-optune --generate-completion-script fish > ~/.config/fish/completions/optune.fish
-```
+`OPTUNE_HIDPP_DEBUG=1 optune battery` prints every HID++ report that is sent and received. Please include it in a bug report.

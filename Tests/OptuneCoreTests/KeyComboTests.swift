@@ -18,3 +18,17 @@ final class KeyComboTests: XCTestCase {
         XCTAssertEqual(KeyCombo.modifierGlyphs(raw & KeyCombo.modifierMask), "⌘")
     }
 }
+
+final class KeyComboExtendedKeyTests: XCTestCase {
+    func test_functionRowAndKeypadNames() {
+        XCTAssertEqual(KeyCombo.format(keyCode: 105, modifiers: 0), "F13")
+        XCTAssertEqual(KeyCombo.format(keyCode: 90, modifiers: KeyCombo.command), "⌘F20")
+        XCTAssertEqual(KeyCombo.format(keyCode: 82, modifiers: 0), "Keypad 0")
+        XCTAssertEqual(KeyCombo.format(keyCode: 76, modifiers: 0), "Keypad Enter")
+        XCTAssertEqual(KeyCombo.format(keyCode: 10, modifiers: 0), "§")
+    }
+
+    func test_negativeKeyCodeDoesNotRenderAsHex() {
+        XCTAssertEqual(KeyCombo.format(keyCode: -5, modifiers: 0), "Key -5")
+    }
+}

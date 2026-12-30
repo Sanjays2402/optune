@@ -2,22 +2,25 @@ import Foundation
 
 /// HID++ 2.0 Feature `0x1982` — Backlight2.
 ///
-/// Controls keyboard backlight on devices like MX Keys S. The byte layout
-/// matches Solaar's docs: a `getBacklightConfig` returns mode + level + supported
-/// effects; `setBacklightConfig` writes mode + level + effect parameters.
+/// Keyboard backlight on devices like MX Keys. Function 0 reads and function 1 writes, multi-byte values
+/// little-endian:
 ///
-/// We model only the basic knobs Optune needs: enabled/disabled, brightness
-/// level (0–7 on most devices), and inactivity timeout (seconds × 5).
+/// - read: `[enabled, options, supported, effects ×2, level, hands-out ×2, hands-in ×2, powered ×2]`
+/// - write: `[enabled, options, 0xFF, level, hands-out ×2, hands-in ×2, powered ×2]`
+///
+/// Bits 3 and 4 of the options are the mode.
 public enum Backlight2Feature {
     public static let id: UInt16 = 0x1982
 
-    /// Backlight mode bytes. Logitech encodes "off" as 0, "auto" (proximity-aware)
-    /// as 1, and "manual" (always on at level) as 2 on MX Keys.
+    /// The values Optune stores and shows. `wire` has the ones the keyboard uses.
     public enum Mode: UInt8, Sendable {
         case off    = 0
         case auto   = 1
         case manual = 2
         case unknown = 0xFF
+
+        /// 1 = automatic, 3 = manual. (2 is manual until the next power cycle.)
+        var wire: UInt8 { self == .manual ? 3 : 1 }
 
         public var label: String {
             switch self {
@@ -34,7 +37,6 @@ public enum Backlight2Feature {
         public let mode: Mode
         public let level: UInt8         // 0...maxLevel
         public let maxLevel: UInt8
-        public let durationOff: UInt16  // inactivity → off, seconds (× 5)
     }
 
     public static func getStatus(
@@ -43,22 +45,26 @@ public enum Backlight2Feature {
     ) async throws -> Status {
         // function 0x0 — getBacklightConfig
         let resp = try await transport.sendLong(featureIndex: featureIndex, function: 0x0)
-        let p = resp.params
-        guard p.count >= 8 else { throw HIDPPError.invalidResponse }
-        let enabled = (p[0] & 0x01) != 0
-        let modeByte = (p[0] >> 1) & 0x07
-        let mode = Mode(rawValue: modeByte) ?? .unknown
-        let level = p[2]
-        let maxLevel = p[3] == 0 ? 7 : p[3]
-        // Bytes 4-5 = duration off (handsoff timeout, seconds × 5)
-        let durOff: UInt16 = (UInt16(p[4]) << 8) | UInt16(p[5])
-        return Status(
-            enabled: enabled,
-            mode: mode,
-            level: level,
-            maxLevel: maxLevel,
-            durationOff: durOff
-        )
+        // function 0x2 → [number of levels, …]
+        let levels = try? await transport.sendLong(featureIndex: featureIndex, function: 0x2).params.first
+        return try parse(resp.params, levels: levels ?? 0)
+    }
+
+    static func parse(_ p: [UInt8], levels: UInt8) throws -> Status {
+        guard p.count >= 12 else { throw HIDPPError.invalidResponse }
+        let mode: Mode
+        switch (p[1] >> 3) & 0x03 {
+        case 1: mode = .auto
+        case 2, 3: mode = .manual
+        default: mode = .unknown
+        }
+        return Status(enabled: p[0] != 0, mode: mode, level: p[5], maxLevel: levels > 1 ? levels - 1 : 7)
+    }
+
+    /// What to write so that only the switch, the mode and the level change.
+    static func payload(current p: [UInt8], enabled: Bool, mode: Mode, level: UInt8) throws -> [UInt8] {
+        guard p.count >= 12 else { throw HIDPPError.invalidResponse }
+        return [enabled ? 1 : 0, (p[1] & 0x07) | (mode.wire << 3), 0xFF, mode == .manual ? level : 0] + p[6..<12]
     }
 
     public static func setStatus(
@@ -68,17 +74,11 @@ public enum Backlight2Feature {
         mode: Mode,
         level: UInt8
     ) async throws {
-        // function 0x1 — setBacklightConfig
-        var p = [UInt8](repeating: 0, count: 16)
-        let modeByte: UInt8 = (mode == .unknown) ? 0 : (mode.rawValue & 0x07)
-        p[0] = (enabled ? 0x01 : 0x00) | (modeByte << 1)
-        p[1] = 0  // options reserved
-        p[2] = level
-        // Leave duration fields at zero — preserves device defaults.
+        let current = try await transport.sendLong(featureIndex: featureIndex, function: 0x0).params
         _ = try await transport.sendLong(
             featureIndex: featureIndex,
             function: 0x1,
-            params: p
+            params: try payload(current: current, enabled: enabled, mode: mode, level: level)
         )
     }
 

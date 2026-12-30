@@ -25,17 +25,44 @@ public enum BatteryHistoryPolicy {
     /// Append `sample` to `history`, collapsing unchanged readings and
     /// pruning by age and count. Returns the new history (newest last).
     public static func appending(_ sample: BatterySample, to history: [BatterySample]) -> [BatterySample] {
-        var out = history
-        if let last = out.last,
-           last.percent == sample.percent,
-           last.charging == sample.charging,
-           sample.timestamp.timeIntervalSince(last.timestamp) < minInterval {
-            return out
+        // Firmware occasionally reports over 100; never persist that.
+        let sample = BatterySample(
+            timestamp: sample.timestamp,
+            percent: min(100, max(0, sample.percent)),
+            charging: sample.charging
+        )
+        // Keep the history sorted even when a sample arrives out of order
+        // (clock rollback, restored backup). The old code appended blindly,
+        // breaking the newest-last invariant, and its duplicate check used a
+        // negative interval, dropping unchanged readings from before the
+        // last sample no matter how old they were.
+        var out = history.sorted { $0.timestamp < $1.timestamp }
+        let insertAt = out.firstIndex { $0.timestamp > sample.timestamp } ?? out.count
+        if insertAt < out.count {
+            let next = out[insertAt]
+            if next.percent == sample.percent,
+               next.charging == sample.charging,
+               next.timestamp.timeIntervalSince(sample.timestamp) < minInterval {
+                return out
+            }
         }
-        out.append(sample)
-        let cutoff = sample.timestamp.addingTimeInterval(-maxAge)
-        if let firstKept = out.firstIndex(where: { $0.timestamp >= cutoff }), firstKept > 0 {
-            out.removeFirst(firstKept)
+        if insertAt > 0 {
+            let previous = out[insertAt - 1]
+            let interval = sample.timestamp.timeIntervalSince(previous.timestamp)
+            if previous.percent == sample.percent,
+               previous.charging == sample.charging,
+               interval < minInterval {
+                return out
+            }
+            // Same instant, new reading: replace rather than keep both.
+            if interval == 0 { out.remove(at: insertAt - 1) }
+        }
+        out.insert(sample, at: out.firstIndex { $0.timestamp > sample.timestamp } ?? out.count)
+        // Prune relative to the newest sample we hold, not the incoming one,
+        // so an old out-of-order sample cannot resurrect pruned history.
+        if let newest = out.last {
+            let cutoff = newest.timestamp.addingTimeInterval(-maxAge)
+            out.removeAll { $0.timestamp < cutoff }
         }
         if out.count > maxSamples { out.removeFirst(out.count - maxSamples) }
         return out
@@ -113,9 +140,50 @@ public struct BatteryInsights: Equatable, Sendable {
     }
 
     /// Human-readable estimate, e.g. "~3 days", "~14 hr", "~40 min".
+    /// Thresholds apply to the rounded value, so 47.6 hr reads "~2 days"
+    /// (not "~48 hr") and 59.7 min reads "~1 hr" (not "~60 min").
+    /// Non-finite or non-positive input reads "~0 min" instead of trapping
+    /// on the `Int` conversion.
     public static func formatRemaining(hours: Double) -> String {
-        if hours >= 48 { return "~\(Int((hours / 24).rounded())) days" }
-        if hours >= 1 { return "~\(Int(hours.rounded())) hr" }
+        guard hours.isFinite, hours > 0 else { return "~0 min" }
+        if hours >= 47.5 {
+            let days = Int(min(999, (hours / 24).rounded()))
+            return "~\(days) days"
+        }
+        if hours >= 59.5 / 60 {
+            return "~\(max(1, Int(hours.rounded()))) hr"
+        }
         return "~\(max(1, Int((hours * 60).rounded()))) min"
+    }
+}
+
+/// Battery history as a spreadsheet can read it.
+public enum BatteryCSV {
+    public static func make(_ samples: [BatterySample]) -> String {
+        let format = ISO8601DateFormatter()
+        let rows = samples.sorted { $0.timestamp < $1.timestamp }
+            .map { "\(format.string(from: $0.timestamp)),\($0.percent),\($0.charging ? "yes" : "no")" }
+        return (["time,percent,charging"] + rows).joined(separator: "\n") + "\n"
+    }
+}
+
+/// Decides when to say that a device has finished charging: once per charge, and only if it was seen
+/// filling up, so that opening the app next to a full mouse says nothing.
+public struct ChargeAlert: Sendable {
+    private var armed = false
+
+    public init() {}
+
+    public mutating func update(percent: Int, charging: Bool) -> Bool {
+        guard charging else {
+            armed = false
+            return false
+        }
+        if percent < 100 {
+            armed = true
+            return false
+        }
+        defer { armed = false }
+        return armed
     }
 }

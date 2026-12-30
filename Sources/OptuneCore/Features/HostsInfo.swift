@@ -22,144 +22,90 @@ public enum ChangeHostFeature {
     }
 
     /// Switch to host slot `index`. Device disconnects immediately and reconnects
-    /// on the new host. `force` true tells the firmware to skip its 'are you sure'
-    /// debounce when the host doesn't currently have an active connection.
+    /// on the new host.
     @discardableResult
     public static func setHost(
         on transport: HIDPPTransport,
         featureIndex: UInt8,
-        host: UInt8,
-        force: Bool = false
+        host: UInt8
     ) async throws -> Bool {
-        // function 0x1 — setHost(hostIdx, force?)
-        let resp = try await transport.sendLong(
-            featureIndex: featureIndex,
-            function: 0x1,
-            params: [host, force ? 1 : 0]
-        )
-        // Acknowledge frame just echoes; treat any non-error response as success.
-        return !resp.isError
+        // function 0x1 — setHost(hostIdx). The device leaves at once, so no answer is the usual answer.
+        do {
+            return !(try await transport.sendLong(featureIndex: featureIndex, function: 0x1, params: [host])).isError
+        } catch HIDPPError.timeout {
+            return true
+        }
     }
 }
 
-/// HID++ 2.0 Feature `0x1815` — HostsInfo.
-/// Returns metadata for each paired host: name, OS type, paused state,
-/// last-seen Bluetooth address. We present this to users so they know which
-/// slot belongs to which Mac/PC before slamming `optune host switch 1`.
+/// HID++ 2.0 Feature `0x1815` — HostsInfo: the computers a device is paired with.
+///
+/// - function 0 → `[capabilities, –, host count, current host]`; capability bit 0: names can be read
+/// - function 1 (host) → `[host, status, bus, pages, name length, longest name]`; status 0 is an empty slot
+/// - function 3 (host, offset) → `[host, offset, 14 bytes of the name]`
 public enum HostsInfoFeature {
     public static let id: UInt16 = 0x1815
 
-    public enum HostOS: UInt8, Sendable {
-        case unknown = 0
-        case windows = 1
-        case windowsEmbedded = 2
-        case linux = 3
-        case mac = 4
-        case iOS = 5
-        case android = 6
-        case webOS = 7
-        case chromeOS = 8
-        case other = 0xFF
-
-        public var label: String {
-            switch self {
-            case .unknown: return "Unknown"
-            case .windows: return "Windows"
-            case .windowsEmbedded: return "Win"
-            case .linux: return "Linux"
-            case .mac: return "macOS"
-            case .iOS: return "iOS"
-            case .android: return "Android"
-            case .webOS: return "webOS"
-            case .chromeOS: return "ChromeOS"
-            case .other: return "Other"
-            }
-        }
+    public struct Overview: Sendable, Equatable {
+        public let count: Int
+        public let current: Int
+        public let hasNames: Bool
     }
 
     public struct Host: Sendable, Equatable {
         public let index: Int
         public let isCurrent: Bool
         public let isPaired: Bool
-        public let isPaused: Bool
-        public let os: HostOS
         public let name: String
     }
 
-    public static func getHostsCount(
-        on transport: HIDPPTransport,
-        featureIndex: UInt8
-    ) async throws -> (count: Int, current: Int) {
-        // function 0x0 → [count][current]
-        let resp = try await transport.sendLong(featureIndex: featureIndex, function: 0x0)
-        guard resp.params.count >= 2 else { throw HIDPPError.invalidResponse }
-        return (Int(resp.params[0]), Int(resp.params[1]))
+    static func parseOverview(_ p: [UInt8]) throws -> Overview {
+        guard p.count >= 4 else { throw HIDPPError.invalidResponse }
+        return Overview(count: Int(p[2]), current: Int(p[3]), hasNames: p[0] & 0x01 != 0)
+    }
+
+    static func parseHost(_ p: [UInt8]) throws -> (isPaired: Bool, nameLength: Int) {
+        guard p.count >= 5 else { throw HIDPPError.invalidResponse }
+        return (p[1] != 0, Int(p[4]))
+    }
+
+    static func parseName(_ bytes: [UInt8]) -> String {
+        String(decoding: bytes.prefix { $0 != 0 && $0 != 0xFF }, as: UTF8.self)
+            .trimmingCharacters(in: .whitespacesAndNewlines.union(.controlCharacters))
+    }
+
+    public static func getOverview(on transport: HIDPPTransport, featureIndex: UInt8) async throws -> Overview {
+        try parseOverview(try await transport.sendLong(featureIndex: featureIndex, function: 0x0).params)
     }
 
     public static func getHost(
         on transport: HIDPPTransport,
         featureIndex: UInt8,
         index: Int,
-        currentIndex: Int
+        overview: Overview
     ) async throws -> Host {
-        // function 0x1 (getHostInfo) → [hostIdx][status][bluetoothAddr 6 bytes][...nameSlot]
-        let resp = try await transport.sendLong(
-            featureIndex: featureIndex,
-            function: 0x1,
-            params: [UInt8(index)]
-        )
-        let status = resp.params.count > 1 ? resp.params[1] : 0
-        let isPaused = (status & 0x01) != 0
-        let isPaired = (status & 0x02) != 0
-
-        // Name + OS via function 0x2 (getHostFriendlyName)
-        var name = ""
-        var os: HostOS = .unknown
-        do {
-            let nameResp = try await transport.sendLong(
-                featureIndex: featureIndex,
-                function: 0x2,
-                params: [UInt8(index), 0]   // offset 0
-            )
-            // Wire: [hostIdx][nameLen][osType][name bytes...]
-            if nameResp.params.count >= 3 {
-                let nameLen = Int(nameResp.params[1])
-                os = HostOS(rawValue: nameResp.params[2]) ?? .unknown
-                let body = Array(nameResp.params.dropFirst(3))
-                let bytes = body.prefix(nameLen).filter { $0 >= 0x20 && $0 < 0x7F }
-                name = String(bytes: bytes, encoding: .ascii) ?? ""
-            }
-        } catch {
-            // Older firmware doesn't expose name slot — leave blank.
+        let info = try await transport.sendLong(featureIndex: featureIndex, function: 0x1, params: [UInt8(index)])
+        let (isPaired, nameLength) = try parseHost(info.params)
+        var name: [UInt8] = []
+        while overview.hasNames, name.count < nameLength {
+            // A name that cannot be read is no reason to leave out the host.
+            guard let part = try? await transport.sendLong(
+                featureIndex: featureIndex, function: 0x3, params: [UInt8(index), UInt8(name.count)]
+            ).params.dropFirst(2).prefix(min(14, nameLength - name.count)), !part.isEmpty else { break }
+            name += part
         }
-
-        return Host(
-            index: index,
-            isCurrent: index == currentIndex,
-            isPaired: isPaired,
-            isPaused: isPaused,
-            os: os,
-            name: name
-        )
+        return Host(index: index, isCurrent: index == overview.current, isPaired: isPaired, name: parseName(name))
     }
 
     public static func snapshot(on transport: HIDPPTransport) async throws -> [Host] {
         let lookup = try await RootFeature.getFeature(on: transport, featureID: id)
         guard lookup.isPresent else { return [] }
-        let (count, current) = try await getHostsCount(on: transport, featureIndex: lookup.featureIndex)
+        let overview = try await getOverview(on: transport, featureIndex: lookup.featureIndex)
         var hosts: [Host] = []
-        for i in 0..<min(count, 4) {
-            do {
-                let h = try await getHost(
-                    on: transport,
-                    featureIndex: lookup.featureIndex,
-                    index: i,
-                    currentIndex: current
-                )
-                hosts.append(h)
-            } catch {
-                continue
-            }
+        for i in 0..<min(overview.count, 8) {
+            if let host = try? await getHost(
+                on: transport, featureIndex: lookup.featureIndex, index: i, overview: overview
+            ) { hosts.append(host) }
         }
         return hosts
     }

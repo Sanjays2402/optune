@@ -15,13 +15,17 @@ lede: Three columns — shipped, in flight, on the wishlist. Optune isn't done; 
 | **v0.5** | Per-app profiles, keyboard backlight + Fn-lock, onboard mode, settings export/import, welcome flow, in-app updates |
 | **v0.6** | Homebrew tap (`sanjays2402/optune`) with auto-bump, Accessibility (TCC) gate fix, sidebar Settings, eight HID++ features, custom button remap, in-app updater, GitHub Releases poller |
 | **v0.7** | Action Catalog with 40+ named actions, single-instance guard, RemapActionDispatcher singleton bridge |
+| **v0.8** | Easy-Switch hotkeys, `optune://` URL scheme, settings backup, report rate (`0x8060`), setup checklist |
+| **v0.9** | Recordable custom shortcuts, **Do nothing** button action, model-aware mouse map |
+| **v0.10** | Hardened device registry and HID++ parsing, clearer settings decoding, CLI argument validation |
+| **v0.11** | More button actions (lock, screenshots, zoom, Escape…), swipe distance, battery CSV export |
+| **v0.12** | Menu bar SmartShift switch, fully charged alert, optional menu bar percentage, `optune status` |
+| **v0.13** | Saved settings re-applied on reconnect, SmartShift threshold kept when toggling, preferred DPI remembered |
 
-## In flight (v0.8)
+## In flight (next)
 
-- **SmoothScroll (`0x2121`)** — high-resolution scroll wheel events for fine in-app adjustment
 - **Onboard slot writes** — push DPI / button bindings into onboard slots so the mouse keeps your config when plugged into a host without Optune
 - **Gesture button state machine** — multi-direction gesture chords (currently we only divert single events)
-- **Search bar in catalog menu** — 40+ actions deserves filterable selection in Settings → Buttons
 
 ## Wishlist (v1.0+)
 

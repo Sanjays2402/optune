@@ -147,6 +147,7 @@ final class RemapEngine {
     /// Replace the binding map and reconcile firmware divert flags. CIDs that
     /// have any non-`.none` binding get diverted; otherwise they're cleared.
     func apply(bindings: [RemapBinding], gestures gestureBindings: [GestureBinding] = [], featureIndex: UInt8) async {
+        OptuneLog.write(.info, "remap", "applied \(bindings.count) button binding(s), \(gestureBindings.count) gesture binding(s)")
         var map: [UInt16: RemapAction] = [:]
         for b in bindings { map[b.cid] = b.action }
         self.bindings = map
@@ -157,14 +158,15 @@ final class RemapEngine {
         // Reconcile: get every control, divert the bound ones, un-divert the rest.
         do {
             let controls = (try? await ReprogControlsV4Feature.snapshot(on: transport)) ?? []
-            for control in controls where control.isReprogrammable {
+            for control in controls where control.isDivertable {
                 let action = map[control.cid]
                 let hasGestures = gmap[control.cid] != nil
                 let wantDiverted = hasGestures || (action != nil && action != .some(.none))
                 _ = try? await ReprogControlsV4Feature.setReporting(
                     on: transport,
                     featureIndex: featureIndex,
-                    reporting: .init(cid: control.cid, diverted: wantDiverted, rawXYDiverted: hasGestures)
+                    reporting: .init(cid: control.cid, diverted: wantDiverted,
+                                     rawXYDiverted: control.supportsRawXY ? hasGestures : nil)
                 )
             }
         }
@@ -173,10 +175,15 @@ final class RemapEngine {
         if subToken == nil {
             subToken = transport.addEventSubscriber { [weak self] response in
                 guard let self else { return }
-                if let event = ReprogControlsV4Feature.decodeButtonEvent(response) {
+                if let event = ReprogControlsV4Feature.decodeButtonEvent(response, featureIndex: featureIndex) {
                     Task { @MainActor in self.handle(event: event) }
-                } else if let xy = ReprogControlsV4Feature.decodeRawXYEvent(response) {
-                    Task { @MainActor in self.recognizer.move(dx: xy.dx, dy: xy.dy) }
+                } else if let xy = ReprogControlsV4Feature.decodeRawXYEvent(response, featureIndex: featureIndex) {
+                    Task { @MainActor in
+                        // Only a gesture button we are currently tracking accumulates travel,
+                        // and never while paused for "press a button to find it".
+                        guard self.activeGestureCID != nil, !self.paused else { return }
+                        self.recognizer.move(dx: xy.dx, dy: xy.dy)
+                    }
                 }
             }
         }
@@ -189,11 +196,11 @@ final class RemapEngine {
             subToken = nil
         }
         let controls = (try? await ReprogControlsV4Feature.snapshot(on: transport)) ?? []
-        for control in controls where control.isReprogrammable {
+        for control in controls where control.isDivertable {
             _ = try? await ReprogControlsV4Feature.setReporting(
                 on: transport,
                 featureIndex: featureIndex,
-                reporting: .init(cid: control.cid, diverted: false)
+                reporting: .init(cid: control.cid, diverted: false, rawXYDiverted: control.supportsRawXY ? false : nil)
             )
         }
         bindings.removeAll()
@@ -225,7 +232,11 @@ final class RemapEngine {
         }
         for cid in rising {
             if gestures[cid] != nil {
+                // Ignore a second gesture button going down while one is already being
+                // tracked; overwriting would drop the active gesture without finishing it.
+                guard activeGestureCID == nil else { continue }
                 activeGestureCID = cid
+                recognizer = GestureRecognizer(threshold: SettingsStore.shared.app.swipeDistance.threshold)
                 recognizer.begin()
                 continue
             }
@@ -234,7 +245,25 @@ final class RemapEngine {
         }
     }
 
+    /// Action type only — never the shell command or key text, which can be personal.
+    private static func kind(of action: RemapAction) -> String {
+        switch action {
+        case .none: return "none"
+        case .ignore: return "do-nothing"
+        case .keystroke: return "keystroke"
+        case .systemSwipe: return "system-gesture"
+        case .openApp: return "open-app"
+        case .runShell: return "shell"
+        case .mouseClick: return "mouse-click"
+        case .mediaKey: return "media-key"
+        case .cycleDPI: return "cycle-dpi"
+        case .toggleSmartShift: return "toggle-smartshift"
+        case .toggleScrollMode: return "toggle-scroll-mode"
+        }
+    }
+
     private func fire(action: RemapAction) {
+        OptuneLog.write(.info, "remap", "fired \(Self.kind(of: action))")
         // Gate every CGEvent action on Accessibility trust. Without it the
         // call is a silent no-op and the user is left wondering why nothing
         // happened. We don't block — we still attempt the post and the OS
@@ -272,15 +301,15 @@ final class RemapEngine {
             }
 
         case .systemSwipe(let slot):
-            // macOS exposes Mission Control etc. via stable F-key codes.
-            // F3 = Mission Control, ⌃↓ = Application Windows, F11 = Show Desktop, F4 = Launchpad.
+            // Virtual key codes for the dedicated system keys (kVK_MissionControl 0xA0, kVK_Launchpad 0x83),
+            // ⌃↓ for Application Windows, and F11 for Show Desktop.
             let pair: (Int, UInt64)
             switch slot {
-            case 0:  pair = (160, 0)                                            // F3 (Mission Control)
+            case 0:  pair = (160, 0)                                            // Mission Control key
             case 1:  pair = (125, CGEventFlags.maskControl.rawValue)            // ⌃↓ (App Expose)
             case 2:  pair = (103, 0)                                            // F11 (Show Desktop)
-            case 3:  pair = (131, 0)                                            // F4 (Launchpad)
-            default: pair = (160, 0)
+            case 3:  pair = (131, 0)                                            // Launchpad key
+            default: pair = (160, 0)                                            // Mission Control key
             }
             fire(action: .keystroke(keyCode: pair.0, modifiers: pair.1))
 
@@ -293,7 +322,7 @@ final class RemapEngine {
         case .runShell(let cmd):
             dispatchQueue.async {
                 let p = Process()
-                p.launchPath = "/bin/zsh"
+                p.executableURL = URL(fileURLWithPath: "/bin/zsh")
                 p.arguments = ["-lc", cmd]
                 try? p.run()
             }
@@ -331,8 +360,8 @@ final class RemapEngine {
             let nx: Int32 = {
                 switch key {
                 case 0: return 16   // NX_KEYTYPE_PLAY
-                case 1: return 19   // NX_KEYTYPE_NEXT
-                case 2: return 20   // NX_KEYTYPE_PREVIOUS
+                case 1: return 17   // NX_KEYTYPE_NEXT (19 is FAST, 20 is REWIND)
+                case 2: return 18   // NX_KEYTYPE_PREVIOUS
                 case 3: return 0    // NX_KEYTYPE_SOUND_UP
                 case 4: return 1    // NX_KEYTYPE_SOUND_DOWN
                 case 5: return 7    // NX_KEYTYPE_MUTE
