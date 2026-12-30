@@ -33,7 +33,7 @@ When you press a remapped button:
 
 1. The HID++ device sends a divert event for that button (because Optune set `divert=1` via `ReprogControlsV4.setRemap` at startup).
 2. Optune's `RemapEngine` receives the divert in its HID++ listener.
-3. It looks up the button in the active profile (per-app or global).
+3. It looks up the button's control ID in the device's remap table.
 4. It dispatches the action through the right primitive:
 
 | Action kind | Primitive |
@@ -47,11 +47,9 @@ When you press a remapped button:
 
 The `RemapActionDispatcher` is a thin singleton that exists so the `RemapEngine` doesn't hold a strong reference to `DeviceModel` — that would leak on device disconnect.
 
-## Per-app overrides
+## Button assignments across apps
 
-Each profile in **Settings → Per-App Profiles** has its own bindings dictionary. When you switch focus, the engine swaps the active dictionary in O(1) — there's no rebuild.
-
-If a per-app profile **doesn't** override a button, the global binding is used. So you can have one global "Mission Control" on the thumb button and only override Cmd+/ in Final Cut.
+Optune saves button assignments per device. If you assign **Mission Control** to the thumb button, it keeps that action when you switch apps. [App Profiles](profiles.html) control DPI, pointer speed, SmartShift and wheel settings.
 
 ## Capabilities & gating
 
