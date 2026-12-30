@@ -29,7 +29,7 @@ The button physically clicks but nothing happens in macOS.
 The slider moves but the cursor speed doesn't change.
 
 1. **Onboard mode** — same as above. Onboard mode locks DPI.
-2. **Per-app override** — check Settings → Per-App Profiles. The active app's profile may pin DPI to a value distinct from the global slider.
+2. **Per-app override** — check **Settings → App Profiles**. The matching [app profile](profiles.html) or the default profile may set a different DPI.
 3. **Driver conflict** — if you have **Logi Options+** installed, it can race Optune for the HID++ interface. Quit Options+ entirely (`launchctl unload` + `pkill -i logi`) before testing.
 
 ## "Device disappears after wake"
