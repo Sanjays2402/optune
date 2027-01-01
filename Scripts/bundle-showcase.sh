@@ -35,7 +35,7 @@ cat > "$APP_DIR/Contents/Info.plist" <<'PLIST'
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>LSMinimumSystemVersion</key><string>15.0</string>
-  <key>NSHumanReadableCopyright</key><string>© 2026 Sanjay Santhanam — GPL-3.0-or-later</string>
+  <key>NSHumanReadableCopyright</key><string>© 2027 Sanjay Santhanam — GPL-3.0-or-later</string>
 </dict>
 </plist>
 PLIST
