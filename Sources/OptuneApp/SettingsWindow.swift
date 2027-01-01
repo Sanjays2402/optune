@@ -1204,7 +1204,7 @@ private struct AboutPane: View {
                 Text("Built by Sanjay Santhanam")
                     .font(OptuneDesign.Typography.caption)
                     .foregroundStyle(.secondary)
-                Text("© 2026 · Free software under the GPL-3.0-or-later, provided without warranty.")
+                Text("© 2027 · Free software under the GPL-3.0-or-later, provided without warranty.")
                     .font(OptuneDesign.Typography.caption)
                     .foregroundStyle(.tertiary)
                 Text("Independent project — not affiliated with or endorsed by Logitech or Apple. Logitech, MX Master, Options+ and other names are trademarks of their owners.")
